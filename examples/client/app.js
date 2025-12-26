@@ -1,4 +1,4 @@
-import { BrowserRpcClient, JsonRpcCodec, MsgpackRpcCodec } from './rpc-browser.js';
+import { BrowserRpcClient, JsonRpc, MsgpackRpc } from '@mplatinum/web-rpc/client';
 
 const httpEndpoint = document.getElementById('http-endpoint');
 const httpUser = document.getElementById('http-user');
@@ -122,7 +122,7 @@ wsConnect.addEventListener('click', async () => {
     return;
   }
 
-  const selectedCodec = wsCodec.value === 'msgpack' ? new MsgpackRpcCodec() : new JsonRpcCodec();
+  const selectedCodec = wsCodec.value === 'msgpack' ? new MsgpackRpc() : new JsonRpc();
   const protocol = wsCodec.value === 'msgpack' ? 'msgpack' : undefined;
   const socket = protocol ? new WebSocket(wsUrl.value.trim(), protocol) : new WebSocket(wsUrl.value.trim());
   socket.binaryType = 'arraybuffer';

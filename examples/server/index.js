@@ -1,12 +1,12 @@
 const path = require('path');
 const express = require('express');
 const { WebSocketServer } = require('ws');
-const { RpcRouter, JsonRpc, MsgpackRpc, ExpressHandler, WsHandler, RpcError, RpcErrors } = require('../../dist');
+const { RpcRouter, JsonRpc, MsgpackRpc, ExpressHandler, WsHandler, RpcError, RpcErrors } = require('@mplatinum/web-rpc');
 
 const PORT = process.env.PORT || 3000;
 const RPC_PATH = '/rpc';
 const CLIENT_DIR = path.join(__dirname, '..', 'client');
-const DIST_ESM_DIR = path.join(__dirname, '..', '..', 'dist', 'esm');
+const DIST_DIR = path.join(__dirname, '..', '..', 'dist');
 const MSGPACK_DIR = path.join(__dirname, '..', '..', 'node_modules', '@msgpack', 'msgpack', 'dist.es5+esm');
 
 const jsonCodec = new JsonRpc();
@@ -60,9 +60,10 @@ const expressHandler = new ExpressHandler({
 });
 
 app.post(RPC_PATH, expressHandler.handler);
-app.use('/dist', express.static(DIST_ESM_DIR));
+//app.use('/', express.static(DIST_ESM_DIR));
 app.use('/vendor/msgpack', express.static(MSGPACK_DIR));
 app.use('/', express.static(CLIENT_DIR));
+app.use('/dist', express.static(DIST_DIR));
 
 const server = app.listen(PORT, () => {
   console.log(`[http] listening on http://localhost:${PORT}`);
@@ -70,8 +71,10 @@ const server = app.listen(PORT, () => {
 });
 
 const wss = new WebSocketServer({ server });
+const sockets = new Set();
 
 wss.on('connection', socket => {
+  sockets.add(socket);
   const state = { source: 'ws', user: null };
   const codec = socket.protocol === 'msgpack' ? msgpackCodec : jsonCodec;
   const handler = new WsHandler(router, socket, state, { closeOnParseError: true, codec });
@@ -79,9 +82,20 @@ wss.on('connection', socket => {
   handler.notifyClient('server-ready', { message: 'connected to RPC demo server' });
 
   socket.on('error', err => console.error('[ws] error', err));
+  socket.on('close', () => sockets.delete(socket));
 });
 
 process.on('SIGINT', () => {
   console.log('Shutting down server...');
-  server.close(() => process.exit(0));
+  for (const ws of sockets) {
+    try {
+      ws.terminate();
+    } catch (err) {
+      console.error('[ws] terminate error', err);
+    }
+  }
+
+  wss.close(() => {
+    server.close(() => process.exit(0));
+  });
 });

@@ -4,6 +4,29 @@
   "description": "TypeScript RPC server/client framework with WebSocket, Express, WebTransport adapters and pluggable codecs.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "require": "./dist/index.js",
+      "import": "./dist/esm/index.js"
+    },
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "require": "./dist/client/index.js",
+      "import": "./dist/esm/client/index.js"
+    },
+    "./client/http": {
+      "types": "./dist/client/http.d.ts",
+      "require": "./dist/client/http.js",
+      "import": "./dist/esm/client/http.js"
+    },
+    "./codecs": {
+      "types": "./dist/codecs/index.d.ts",
+      "require": "./dist/codecs/index.js",
+      "import": "./dist/esm/codecs/index.js"
+    },
+    "./package.json": "./package.json"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "build:esm": "tsc -p tsconfig.esm.json",

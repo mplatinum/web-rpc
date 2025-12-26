@@ -1,0 +1,40 @@
+import { RpcError, RpcErrors } from '../errors';
+import { RpcCodec, RpcPayload, RpcRequestPayload, RpcId } from './types';
+import { rpcErrorToJsonRpc, unwrapDataContainer, toUint8Array, utf8FromBytes } from './utils';
+
+export class JsonRpc implements RpcCodec {
+  public readonly contentType = 'application/json';
+
+  encodeRequest(data: RpcRequestPayload): string {
+    return JSON.stringify({ jsonrpc: '2.0', ...data });
+  }
+
+  encodeResponse(id: RpcId, data: unknown): string {
+    return JSON.stringify({ jsonrpc: '2.0', id, result: data });
+  }
+
+  encodeError(id: RpcId, error: RpcError): string {
+    return JSON.stringify({ jsonrpc: '2.0', id, error: rpcErrorToJsonRpc(error) });
+  }
+
+  decode(data: unknown): RpcPayload {
+    const unwrapped = unwrapDataContainer(data);
+    if (unwrapped !== data) {
+      return this.decode(unwrapped);
+    }
+
+    if (typeof unwrapped === 'string') return JSON.parse(unwrapped) as RpcPayload;
+
+    if (unwrapped && typeof unwrapped === 'object') {
+      const obj = unwrapped as Record<string, unknown>;
+      if ('jsonrpc' in obj) return obj as RpcPayload;
+    }
+
+    const bytes = toUint8Array(unwrapped);
+    if (bytes) {
+      return JSON.parse(utf8FromBytes(bytes)) as RpcPayload;
+    }
+
+    throw new RpcError({ error: RpcErrors.PARSE_ERROR, message: 'Unsupported payload type for JSON codec' });
+  }
+}

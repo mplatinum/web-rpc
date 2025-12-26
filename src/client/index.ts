@@ -1,5 +1,5 @@
 import { RpcId, RpcPayload, RpcRequestPayload } from '../codec';
-import { BrowserCodec, JsonRpcCodec, MsgpackRpcCodec } from './codecs.js';
+import { BrowserCodec, JsonRpc, MsgpackRpc } from './codecs';
 
 type Pending = {
   resolve: (value: unknown) => void;
@@ -40,7 +40,7 @@ export class BrowserRpcClient {
 
   constructor(socket: WebSocketLike, options: BrowserRpcClientOptions = {}) {
     this.socket = socket;
-    this.codec = options.codec ?? new JsonRpcCodec();
+    this.codec = options.codec ?? new JsonRpc();
     this.defaultTimeoutMs = options.defaultTimeoutMs ?? 4000;
 
     if ('binaryType' in socket) {
@@ -204,4 +204,4 @@ export class BrowserRpcClient {
   }
 }
 
-export { JsonRpcCodec, MsgpackRpcCodec, BrowserCodec };
+export { JsonRpc, MsgpackRpc, BrowserCodec };
