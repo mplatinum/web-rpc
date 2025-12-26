@@ -96,6 +96,14 @@ export class MsgpackRpc implements RpcCodec {
   }
 
   decode(data: unknown): RpcPayload {
+    // Unwrap common container shapes first (e.g., ws MessageEvent)
+    if (data && typeof data === 'object' && 'data' in (data as Record<string, unknown>)) {
+      const inner = (data as Record<string, unknown>).data;
+      if (inner !== undefined && inner !== data) {
+        return this.decode(inner);
+      }
+    }
+
     if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
       const view = ArrayBuffer.isView(data)
         ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)

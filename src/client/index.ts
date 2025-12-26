@@ -1,5 +1,5 @@
 import { RpcId, RpcPayload, RpcRequestPayload } from '../codec';
-import { BrowserCodec, JsonRpcCodec, MsgpackRpcCodec } from './codecs';
+import { BrowserCodec, JsonRpcCodec, MsgpackRpcCodec } from './codecs.js';
 
 type Pending = {
   resolve: (value: unknown) => void;
@@ -158,6 +158,7 @@ export class BrowserRpcClient {
       const withData = raw && typeof raw === 'object' && 'data' in (raw as any) ? (raw as any).data : raw;
       const normalized =
         typeof Blob !== 'undefined' && withData instanceof Blob ? await withData.arrayBuffer() : (withData as unknown);
+      
       payload = this.codec.decode(normalized);
     } catch (err) {
       this.onError?.(err);

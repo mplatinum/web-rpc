@@ -1,4 +1,4 @@
-export { BrowserRpcClient, JsonRpcCodec, MsgpackRpcCodec } from '/dist/client/index.js';
+import { BrowserRpcClient, JsonRpcCodec, MsgpackRpcCodec } from './rpc-browser.js';
 
 const httpEndpoint = document.getElementById('http-endpoint');
 const httpUser = document.getElementById('http-user');

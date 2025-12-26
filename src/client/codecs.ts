@@ -41,6 +41,23 @@ export class MsgpackRpcCodec implements BrowserCodec {
   }
 
   decode(data: unknown): RpcPayload {
+    if (data && typeof data === 'object') {
+      // Handle MessageEvent or wrapper objects that carry the raw data
+      if ('data' in (data as any)) {
+        return this.decode((data as any).data);
+      }
+
+      if (ArrayBuffer.isView(data)) {
+        const view = data as ArrayBufferView;
+        return msgpackDecode(new Uint8Array(view.buffer, view.byteOffset, view.byteLength)) as RpcPayload;
+      }
+
+      if (typeof (data as ArrayBuffer).byteLength === 'number' && data instanceof ArrayBuffer === false) {
+        // Some runtimes deliver ArrayBuffer-like objects (e.g., SharedArrayBuffer)
+        return msgpackDecode(new Uint8Array(data as ArrayBuffer)) as RpcPayload;
+      }
+    }
+
     if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
       const view = ArrayBuffer.isView(data)
         ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
