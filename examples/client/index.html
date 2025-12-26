@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Web RPC Demo</title>
+    <style>
+      :root {
+        --bg: #0f172a;
+        --panel: #111827;
+        --border: #1f2937;
+        --accent: #0ea5e9;
+        --accent-2: #22c55e;
+        --text: #e5e7eb;
+        --muted: #94a3b8;
+        --mono: ui-monospace, SFMono-Regular, SFMono, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 0;
+        font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+        background: radial-gradient(circle at 20% 20%, rgba(34, 197, 94, 0.12), transparent 25%),
+          radial-gradient(circle at 80% 10%, rgba(14, 165, 233, 0.14), transparent 24%),
+          radial-gradient(circle at 50% 80%, rgba(14, 165, 233, 0.08), transparent 25%),
+          var(--bg);
+        color: var(--text);
+      }
+
+      h1,
+      h2,
+      h3 {
+        margin: 0 0 8px;
+      }
+
+      .page {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 32px 20px 48px;
+      }
+
+      header {
+        margin-bottom: 18px;
+      }
+
+      header p {
+        margin: 6px 0 0;
+        color: var(--muted);
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 16px;
+      }
+
+      .card {
+        background: rgba(17, 24, 39, 0.85);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 16px;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+        backdrop-filter: blur(4px);
+      }
+
+      label {
+        display: block;
+        color: var(--muted);
+        font-size: 13px;
+        margin-bottom: 6px;
+      }
+
+      input,
+      textarea,
+      select {
+        width: 100%;
+        background: #0b1220;
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-size: 14px;
+        font-family: inherit;
+      }
+
+      textarea {
+        min-height: 120px;
+        resize: vertical;
+      }
+
+      .row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 10px;
+      }
+
+      button {
+        border: 0;
+        border-radius: 10px;
+        padding: 10px 14px;
+        background: linear-gradient(135deg, var(--accent), #38bdf8);
+        color: #0b1220;
+        font-weight: 700;
+        cursor: pointer;
+        transition: transform 0.08s ease, box-shadow 0.12s ease;
+      }
+
+      button.secondary {
+        background: #1f2937;
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+
+      button:active {
+        transform: translateY(1px);
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #0b1220;
+        padding: 8px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #f97316;
+      }
+
+      .dot.ok {
+        background: #22c55e;
+      }
+
+      .dot.bad {
+        background: #ef4444;
+      }
+
+      #log {
+        background: #0b1220;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px;
+        font-family: var(--mono);
+        font-size: 13px;
+        min-height: 180px;
+        max-height: 420px;
+        overflow: auto;
+        line-height: 1.5;
+      }
+
+      .log-entry {
+        border-left: 3px solid transparent;
+        padding: 6px 10px;
+        margin-bottom: 6px;
+        background: rgba(255, 255, 255, 0.02);
+        border-radius: 8px;
+      }
+
+      .log-entry:last-child {
+        margin-bottom: 0;
+      }
+
+      .log-entry .time {
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      .log-entry .label {
+        font-weight: 700;
+        margin-right: 8px;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+
+      .log-entry.request {
+        border-color: var(--accent);
+      }
+
+      .log-entry.response {
+        border-color: var(--accent-2);
+      }
+
+      .log-entry.error {
+        border-color: #ef4444;
+      }
+
+      .log-entry.notify {
+        border-color: #f59e0b;
+      }
+
+      code {
+        background: rgba(255, 255, 255, 0.05);
+        padding: 2px 4px;
+        border-radius: 6px;
+        font-family: var(--mono);
+        color: var(--text);
+      }
+    </style>
+  </head>
+  <body>
+    <script type="importmap">
+      {
+        "imports": {
+          "@msgpack/msgpack": "/vendor/msgpack/index.mjs"
+        }
+      }
+    </script>
+    <div class="page">
+      <header>
+        <h1>Web RPC playground</h1>
+        <p>Use the HTTP endpoint or WebSocket connection exposed by <code>examples/server</code> to try methods like <code>ping</code>, <code>sum</code>, and <code>whoami</code>.</p>
+      </header>
+
+      <div class="grid">
+        <section class="card">
+          <h2>HTTP RPC</h2>
+          <div class="row">
+            <div>
+              <label for="http-endpoint">Endpoint</label>
+              <input id="http-endpoint" value="http://localhost:3000/rpc" />
+            </div>
+            <div>
+              <label for="http-user">x-demo-user (for protected calls)</label>
+              <input id="http-user" placeholder="alice" />
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label for="http-method">Method</label>
+              <input id="http-method" value="ping" />
+            </div>
+            <div>
+              <label for="http-params">Params (JSON)</label>
+              <textarea id="http-params">{}</textarea>
+            </div>
+          </div>
+          <div class="actions">
+            <button id="http-call">Call</button>
+            <button id="http-notify" class="secondary">Notify</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+            <h2>WebSocket RPC</h2>
+            <div class="status">
+              <span class="dot" id="ws-dot"></span>
+              <span id="ws-status">disconnected</span>
+            </div>
+          </div>
+
+          <div class="row">
+            <div>
+              <label for="ws-url">WebSocket URL</label>
+              <input id="ws-url" value="ws://localhost:3000" />
+            </div>
+            <div>
+              <label for="ws-codec">Codec</label>
+              <select id="ws-codec">
+                <option value="msgpack">MessagePack</option>
+                <option value="json">JSON-RPC</option>
+              </select>
+            </div>
+          </div>
+          <div class="actions">
+            <button id="ws-connect">Connect</button>
+            <button id="ws-disconnect" class="secondary">Disconnect</button>
+          </div>
+
+          <div class="row" style="margin-top: 10px">
+            <div>
+              <label for="ws-method">Method</label>
+              <input id="ws-method" value="ping" />
+            </div>
+            <div>
+              <label for="ws-params">Params (JSON)</label>
+              <textarea id="ws-params">{}</textarea>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button id="ws-call">Call</button>
+            <button id="ws-notify" class="secondary">Notify</button>
+          </div>
+
+          <div class="actions" style="margin-top: 12px">
+            <div class="pill">Quick fill</div>
+            <button class="secondary quick" data-method="ping" data-params="{}">ping</button>
+            <button class="secondary quick" data-method="sum" data-params='{"a":2,"b":3}'>sum</button>
+            <button class="secondary quick" data-method="echo" data-params='{"msg":"hello"}'>echo</button>
+            <button class="secondary quick" data-method="set-user" data-params='{"name":"alice"}'>set-user</button>
+            <button class="secondary quick" data-method="whoami" data-params="{}">whoami</button>
+          </div>
+        </section>
+      </div>
+
+      <section class="card" style="margin-top: 16px">
+        <h3>Activity</h3>
+        <div id="log"></div>
+      </section>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

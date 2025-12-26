@@ -1,6 +1,7 @@
 import { RpcCodec, RpcId, RpcPayload, RpcRequestPayload } from '../codec';
 import { RpcError, RpcErrors, rpcErrorFromJsonRpc } from '../errors';
 import { normalizeToPromise, createTimeout } from '../utils';
+export * from './codecs';
 
 type PendingCall = {
   resolve: (value: unknown) => void;

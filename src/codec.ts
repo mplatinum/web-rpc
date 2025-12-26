@@ -57,17 +57,23 @@ export class JsonRpc implements RpcCodec {
   }
 
   decode(data: unknown): RpcPayload {
-    if (typeof data === 'string') {
-      return JSON.parse(data) as RpcPayload;
+    if (typeof data === 'string') return JSON.parse(data) as RpcPayload;
+
+    if (Buffer.isBuffer(data)) {
+      return JSON.parse(data.toString('utf-8')) as RpcPayload;
+    }
+
+    if (data && typeof data === 'object') {
+      const obj = data as Record<string, unknown>;
+      if ('jsonrpc' in obj) return obj as RpcPayload;
+      if ('data' in obj && obj.data !== data) {
+        return this.decode(obj.data);
+      }
     }
 
     if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
       const text = Buffer.from(data as ArrayBufferLike).toString('utf-8');
       return JSON.parse(text) as RpcPayload;
-    }
-
-    if (Buffer.isBuffer(data)) {
-      return JSON.parse(data.toString('utf-8')) as RpcPayload;
     }
 
     throw new RpcError({ error: RpcErrors.PARSE_ERROR, message: 'Unsupported payload type for JSON codec' });

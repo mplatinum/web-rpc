@@ -1,0 +1,87 @@
+const path = require('path');
+const express = require('express');
+const { WebSocketServer } = require('ws');
+const { RpcRouter, JsonRpc, MsgpackRpc, ExpressHandler, WsHandler, RpcError, RpcErrors } = require('../../dist');
+
+const PORT = process.env.PORT || 3000;
+const RPC_PATH = '/rpc';
+const CLIENT_DIR = path.join(__dirname, '..', 'client');
+const DIST_ESM_DIR = path.join(__dirname, '..', '..', 'dist', 'esm');
+const MSGPACK_DIR = path.join(__dirname, '..', '..', 'node_modules', '@msgpack', 'msgpack', 'dist.es5+esm');
+
+const jsonCodec = new JsonRpc();
+const msgpackCodec = new MsgpackRpc();
+const router = new RpcRouter({
+  codec: jsonCodec,
+  onError: err => console.error('[router]', err)
+});
+
+router.on('ping', () => ({ message: 'pong', at: new Date().toISOString() }));
+
+router.on('sum', (_state, params) => {
+  const { a, b } = params || {};
+  const left = Number(a);
+  const right = Number(b);
+  if (!Number.isFinite(left) || !Number.isFinite(right)) {
+    return new RpcError({ error: RpcErrors.INVALID_PARAMS, message: 'Expected numbers { a, b }' });
+  }
+  return { total: left + right };
+});
+
+router.on('echo', (state, params) => ({
+  received: params ?? null,
+  via: state.source
+}));
+
+router.on('set-user', (state, params) => {
+  const name = params && typeof params.name === 'string' ? params.name.trim() : '';
+  if (!name) {
+    return new RpcError({ error: RpcErrors.INVALID_PARAMS, message: 'Expected { name: string }' });
+  }
+  state.user = name;
+  return { user: state.user };
+});
+
+router
+  .protected(state => !!state.user)
+  .on('whoami', state => ({
+    user: state.user
+  }));
+
+const app = express();
+app.use(express.json());
+
+const expressHandler = new ExpressHandler({
+  router,
+  createState: req => ({
+    source: 'http',
+    user: req.header('x-demo-user') ?? null
+  })
+});
+
+app.post(RPC_PATH, expressHandler.handler);
+app.use('/dist', express.static(DIST_ESM_DIR));
+app.use('/vendor/msgpack', express.static(MSGPACK_DIR));
+app.use('/', express.static(CLIENT_DIR));
+
+const server = app.listen(PORT, () => {
+  console.log(`[http] listening on http://localhost:${PORT}`);
+  console.log(`[http] rpc endpoint: http://localhost:${PORT}${RPC_PATH}`);
+});
+
+const wss = new WebSocketServer({ server });
+
+wss.on('connection', socket => {
+  const state = { source: 'ws', user: null };
+  const codec = socket.protocol === 'msgpack' ? msgpackCodec : jsonCodec;
+  const handler = new WsHandler(router, socket, state, { closeOnParseError: true, codec });
+
+  handler.notifyClient('server-ready', { message: 'connected to RPC demo server' });
+
+  socket.on('error', err => console.error('[ws] error', err));
+});
+
+process.on('SIGINT', () => {
+  console.log('Shutting down server...');
+  server.close(() => process.exit(0));
+});
