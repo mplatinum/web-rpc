@@ -1,4 +1,4 @@
-import { BrowserRpcClient, JsonRpcCodec, MsgpackRpcCodec } from './rpc-browser.js';
+export { BrowserRpcClient, JsonRpcCodec, MsgpackRpcCodec } from '/dist/client/index.js';
 
 const httpEndpoint = document.getElementById('http-endpoint');
 const httpUser = document.getElementById('http-user');
@@ -123,12 +123,11 @@ wsConnect.addEventListener('click', async () => {
   }
 
   const selectedCodec = wsCodec.value === 'msgpack' ? new MsgpackRpcCodec() : new JsonRpcCodec();
+  const protocol = wsCodec.value === 'msgpack' ? 'msgpack' : undefined;
+  const socket = protocol ? new WebSocket(wsUrl.value.trim(), protocol) : new WebSocket(wsUrl.value.trim());
+  socket.binaryType = 'arraybuffer';
 
-  wsClient = new BrowserRpcClient(wsUrl.value.trim(), {
-    codec: selectedCodec,
-    defaultTimeoutMs: 5000,
-    protocol: wsCodec.value
-  });
+  wsClient = new BrowserRpcClient(socket, { codec: selectedCodec, defaultTimeoutMs: 5000 });
 
   wsClient.onNotification = payload => {
     log('notify', `server -> client ${payload.method}`, payload.params ?? payload);
