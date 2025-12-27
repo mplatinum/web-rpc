@@ -3,6 +3,62 @@ import test from 'node:test';
 import { JsonRpc } from '../codec';
 import { RpcError, RpcErrors } from '../errors';
 import { RpcRouter } from '../router';
+import { WsHandler, WsTransport } from '../ws';
+
+const tick = async (ms = 0) => new Promise(resolve => setTimeout(resolve, ms));
+type SocketMessageHandler = (data: unknown) => void;
+type SocketCloseHandler = (code?: number, reason?: string) => void;
+
+class MockSocket {
+  public sent: unknown[] = [];
+  readonly readyState = 1;
+  private messageHandlers: SocketMessageHandler[] = [];
+  private closeHandlers: SocketCloseHandler[] = [];
+  private errorHandlers: Array<(err: unknown) => void> = [];
+
+  on(event: 'message', listener: SocketMessageHandler): void;
+  on(event: 'close', listener: SocketCloseHandler): void;
+  on(event: 'error', listener: (err: unknown) => void): void;
+  on(
+    event: 'message' | 'close' | 'error',
+    listener: SocketMessageHandler | SocketCloseHandler | ((err: unknown) => void)
+  ): void {
+    if (event === 'message') this.messageHandlers.push(listener as SocketMessageHandler);
+    if (event === 'close') this.closeHandlers.push(listener as SocketCloseHandler);
+    if (event === 'error') this.errorHandlers.push(listener as (err: unknown) => void);
+  }
+
+  addEventListener(
+    event: 'message' | 'close' | 'error',
+    listener: SocketMessageHandler | SocketCloseHandler | ((err: unknown) => void)
+  ): void {
+    if (event === 'message') {
+      this.on(event, listener as SocketMessageHandler);
+      return;
+    }
+    if (event === 'close') {
+      this.on(event, listener as SocketCloseHandler);
+      return;
+    }
+    this.on(event, listener as (err: unknown) => void);
+  }
+
+  send(data: unknown): void {
+    this.sent.push(data);
+  }
+
+  close(_code?: number, _reason?: string): void {
+    this.closeHandlers.forEach(handler => handler(_code, _reason));
+  }
+
+  emitMessage(data: unknown): void {
+    this.messageHandlers.forEach(handler => handler(data));
+  }
+
+  emitError(err: unknown): void {
+    this.errorHandlers.forEach(handler => handler(err));
+  }
+}
 
 test('throws when method is not registered', async () => {
   const router = new RpcRouter({ codec: new JsonRpc() });
@@ -69,4 +125,27 @@ test('wraps unknown errors and calls onError hook', async () => {
   );
 
   assert.ok(captured instanceof Error);
+});
+
+test('uses default codec and transport when none provided', () => {
+  const router = new RpcRouter();
+
+  assert.ok(router.codec instanceof JsonRpc);
+  assert.ok(router.transport instanceof WsTransport);
+});
+
+test('newHandler builds transport-backed handler with router codec', async () => {
+  const router = new RpcRouter();
+  router.on('ping', () => 'pong');
+
+  const socket = new MockSocket();
+  const handler = router.newHandler(socket, {});
+
+  assert.ok(handler instanceof WsHandler);
+
+  socket.emitMessage(router.codec.encodeRequest({ id: 1, method: 'ping' }));
+  await tick();
+
+  const payload = JSON.parse(String(socket.sent[0]));
+  assert.equal(payload.result, 'pong');
 });

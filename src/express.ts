@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { RpcCodec, RpcId } from './codec';
+import { RpcCodec, RpcId, RpcPayload } from './codec';
 import { RpcRouter } from './router';
 import { RpcError, RpcErrors } from './errors';
 import { mapErrorToHttpStatus } from './codec';
@@ -37,12 +37,22 @@ export class ExpressHandler<TState> {
       return;
     }
 
-    if (!req.body) {
+    const body: unknown = await readBody(req);
+
+    let payload: RpcPayload | undefined;
+    try {
+      payload = this.decodePayload(body);
+    } catch (err) {
+      this.sendError(res, buildParseError((err as Error).message || 'Invalid request body'), null);
+      return;
+    }
+
+    if (!payload) {
       this.sendError(res, buildParseError('Body is required'), null);
       return;
     }
 
-    const { id, method, params } = req.body as Record<string, unknown>;
+    const { id, method, params } = payload as Record<string, unknown>;
 
     if (!isValidId(id) || typeof method !== 'string') {
       this.sendError(res, new RpcError({ error: RpcErrors.INVALID_REQUEST, message: 'Invalid request' }), null);
@@ -74,7 +84,8 @@ export class ExpressHandler<TState> {
         return;
       }
 
-      res.type(this.codec.contentType).status(200).send(this.codec.encodeResponse(id ?? null, result));
+      const encoded = this.codec.encodeResponse(id ?? null, result);
+      res.type(this.codec.contentType).status(200).send(normalizeBody(encoded));
     } catch (err) {
       const rpcErr = err instanceof RpcError ? err : new RpcError({ error: RpcErrors.INTERNAL_ERROR, message: 'Internal error' });
       this.sendError(res, rpcErr, id ?? null);
@@ -83,6 +94,60 @@ export class ExpressHandler<TState> {
 
   private sendError(res: Response, error: RpcError, id: RpcId): void {
     const status = mapErrorToHttpStatus(error);
-    res.type(this.codec.contentType).status(status).send(this.codec.encodeError(id, error));
+    const encoded = this.codec.encodeError(id, error);
+    res.type(this.codec.contentType).status(status).send(normalizeBody(encoded));
+  }
+
+  private decodePayload(body: unknown): RpcPayload | undefined {
+    if (!body) return undefined;
+
+    if (body && typeof body === 'object') {
+      const obj = body as Record<string, unknown>;
+      if ('method' in obj || 'result' in obj || 'error' in obj) {
+        return obj as RpcPayload;
+      }
+    }
+
+    if (!this.codec.decode) return undefined;
+    return this.codec.decode(body);
   }
 }
+
+const readRawBody = (req: Request): Promise<Buffer | undefined> => {
+  if (typeof req.on !== 'function') return Promise.resolve(undefined);
+
+  return new Promise(resolve => {
+    const chunks: Buffer[] = [];
+    req.on('data', chunk => chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk));
+    req.on('end', () => {
+      if (!chunks.length) {
+        resolve(undefined);
+        return;
+      }
+      resolve(Buffer.concat(chunks));
+    });
+    req.on('error', () => resolve(undefined));
+  });
+};
+
+const readBody = async (req: Request): Promise<unknown> => {
+  if (typeof req.body !== 'undefined') return req.body;
+  const contentType = (req.headers?.['content-type'] || '').toString().toLowerCase();
+  const raw = await readRawBody(req);
+  if (!raw) return undefined;
+  if (contentType.startsWith('application/json')) {
+    try {
+      return JSON.parse(raw.toString('utf-8'));
+    } catch {
+      return raw;
+    }
+  }
+  return raw;
+};
+
+const normalizeBody = (body: unknown): unknown => {
+  if (typeof body === 'string') return body;
+  if (Buffer.isBuffer(body)) return body;
+  if (body instanceof Uint8Array) return Buffer.from(body);
+  return body;
+};

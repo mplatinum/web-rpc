@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Request, Response } from 'express';
 import { ExpressHandler } from '../express';
-import { JsonRpc, RpcPayload } from '../codec';
+import { JsonRpc, MsgpackRpc, RpcPayload } from '../codec';
 import { RpcError, RpcErrors, JsonRpcErrorCodes } from '../errors';
 import { RpcRouter } from '../router';
 
@@ -199,4 +199,70 @@ test('maps RpcError thrown from createState', async () => {
   assert.ok('error' in payload);
   assert.equal(payload.error.code, JsonRpcErrorCodes[RpcErrors.UNAUTHORIZED]);
   assert.equal(payload.error.message, 'nope');
+});
+
+test('handles msgpack body when provided as Buffer', async () => {
+  const codec = new MsgpackRpc();
+  const router = new RpcRouter({ codec });
+  router.on('ping', () => 'pong');
+
+  const handler = new ExpressHandler({
+    router,
+    createState: () => ({})
+  });
+
+  const { res, state } = createMockResponse();
+  const body = codec.encodeRequest({ id: 1, method: 'ping' });
+
+  await handler.handler(
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/msgpack; charset=utf-8' },
+      body
+    } as unknown as Request & { body: Buffer },
+    res as Response
+  );
+
+  const payload = codec.decode(state.body) as RpcPayload;
+  assert.equal(state.statusCode, 200);
+  assert.ok('result' in payload);
+  assert.equal((payload as any).result, 'pong');
+});
+
+test('handles msgpack body read from raw stream', async () => {
+  const codec = new MsgpackRpc();
+  const router = new RpcRouter({ codec });
+  router.on('ping', () => 'pong');
+
+  const handler = new ExpressHandler({
+    router,
+    createState: () => ({})
+  });
+
+  const { res, state } = createMockResponse();
+  const body = codec.encodeRequest({ id: 1, method: 'ping' });
+
+  const listeners: Record<string, Array<(...args: any[]) => void>> = {};
+  const req = {
+    method: 'POST',
+    headers: { 'content-type': 'application/msgpack; charset=utf-8' },
+    on(event: string, listener: (...args: any[]) => void) {
+      listeners[event] = listeners[event] ?? [];
+      listeners[event].push(listener);
+    }
+  } as unknown as Request;
+
+  const sendRaw = () => {
+    (listeners['data'] ?? []).forEach(fn => fn(body));
+    (listeners['end'] ?? []).forEach(fn => fn());
+  };
+
+  const promise = handler.handler(req, res as Response);
+  sendRaw();
+  await promise;
+
+  const payload = codec.decode(state.body) as RpcPayload;
+  assert.equal(state.statusCode, 200);
+  assert.ok('result' in payload);
+  assert.equal((payload as any).result, 'pong');
 });

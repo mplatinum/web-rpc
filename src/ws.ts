@@ -1,6 +1,6 @@
-import { RpcCodec, RpcId, RpcPayload, RpcRequestPayload } from './codec';
+import type { RpcCodec, RpcId, RpcPayload, RpcRequestPayload } from './codec';
 import { RpcError, RpcErrors, rpcErrorFromJsonRpc } from './errors';
-import { RpcRouter } from './router';
+import type { RpcRouter, RpcTransport } from './router';
 
 type MessageHandler = (data: unknown) => void;
 type CloseHandler = (code?: number, reason?: string) => void;
@@ -17,7 +17,7 @@ type PendingCall = {
   timeout?: NodeJS.Timeout;
 };
 
-type SocketLike = {
+export type SocketLike = {
   readyState: number;
   send(data: unknown): void;
   close(code?: number, reason?: string): void;
@@ -178,5 +178,19 @@ export class WsHandler<TState> {
       pending.reject(err);
       this.pending.delete(id);
     }
+  }
+}
+
+export type WsTransportOptions<TState> = Omit<WsHandlerOptions<TState>, 'codec'>;
+
+export class WsTransport<TState> implements RpcTransport<TState, SocketLike, WsHandler<TState>> {
+  private readonly handlerOptions?: WsTransportOptions<TState>;
+
+  constructor(options?: WsTransportOptions<TState>) {
+    this.handlerOptions = options;
+  }
+
+  newHandler(router: RpcRouter<TState>, socket: SocketLike, state: TState): WsHandler<TState> {
+    return new WsHandler(router, socket, state, { ...this.handlerOptions, codec: router.codec });
   }
 }

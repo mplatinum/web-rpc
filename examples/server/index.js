@@ -1,7 +1,7 @@
 const path = require('path');
 const express = require('express');
 const { WebSocketServer } = require('ws');
-const { RpcRouter, JsonRpc, MsgpackRpc, ExpressHandler, WsHandler, RpcError, RpcErrors } = require('@mplatinum/web-rpc');
+const { RpcRouter, MsgpackRpc, ExpressHandler, WsTransport, RpcError, RpcErrors } = require('@mplatinum/web-rpc');
 
 const PORT = process.env.PORT || 3000;
 const RPC_PATH = '/rpc';
@@ -9,14 +9,16 @@ const CLIENT_DIR = path.join(__dirname, '..', 'client');
 const DIST_DIR = path.join(__dirname, '..', '..', 'dist');
 const MSGPACK_DIR = path.join(__dirname, '..', '..', 'node_modules', '@msgpack', 'msgpack', 'dist.es5+esm');
 
-const jsonCodec = new JsonRpc();
 const msgpackCodec = new MsgpackRpc();
 const router = new RpcRouter({
-  codec: jsonCodec,
+  codec: msgpackCodec,
+  transport: new WsTransport({ closeOnParseError: true }),
   onError: err => console.error('[router]', err)
 });
 
-router.on('ping', () => ({ message: 'pong', at: new Date().toISOString() }));
+router.on('ping', () => {
+  return ({ message: 'pong', at: new Date().toISOString() })
+});
 
 router.on('sum', (_state, params) => {
   const { a, b } = params || {};
@@ -49,6 +51,8 @@ router
   }));
 
 const app = express();
+const isMsgpack = req => (req.headers['content-type'] || '').toLowerCase().startsWith('application/msgpack');
+app.use(express.raw({ type: isMsgpack }));
 app.use(express.json());
 
 const expressHandler = new ExpressHandler({
@@ -76,8 +80,7 @@ const sockets = new Set();
 wss.on('connection', socket => {
   sockets.add(socket);
   const state = { source: 'ws', user: null };
-  const codec = socket.protocol === 'msgpack' ? msgpackCodec : jsonCodec;
-  const handler = new WsHandler(router, socket, state, { closeOnParseError: true, codec });
+  const handler = router.newHandler(socket, state);
 
   handler.notifyClient('server-ready', { message: 'connected to RPC demo server' });
 

@@ -1,4 +1,4 @@
-import { BrowserRpcClient, JsonRpc, MsgpackRpc } from '@mplatinum/web-rpc/client';
+import { BrowserRpcClient, MsgpackRpc } from '@mplatinum/web-rpc/client';
 
 const httpEndpoint = document.getElementById('http-endpoint');
 const httpUser = document.getElementById('http-user');
@@ -8,7 +8,6 @@ const httpCallBtn = document.getElementById('http-call');
 const httpNotifyBtn = document.getElementById('http-notify');
 
 const wsUrl = document.getElementById('ws-url');
-const wsCodec = document.getElementById('ws-codec');
 const wsMethod = document.getElementById('ws-method');
 const wsParams = document.getElementById('ws-params');
 const wsConnect = document.getElementById('ws-connect');
@@ -21,6 +20,7 @@ const wsDot = document.getElementById('ws-dot');
 const logEl = document.getElementById('log');
 
 let wsClient = null;
+const rpcCodec = new MsgpackRpc();
 
 const formatTime = () => new Date().toLocaleTimeString();
 
@@ -74,33 +74,41 @@ async function doHttpCall(isNotify) {
   }
 
   const payload = {
-    jsonrpc: '2.0',
     method,
     params,
     ...(isNotify ? {} : { id: Date.now() })
   };
 
-  const headers = { 'content-type': 'application/json' };
+  const headers = { 'content-type': rpcCodec.contentType };
   if (httpUser.value.trim()) headers['x-demo-user'] = httpUser.value.trim();
 
   log('request', `HTTP ${isNotify ? 'notify' : 'call'} ${method}`, payload);
 
   try {
+    const encoded = rpcCodec.encodeRequest(payload);
     const res = await fetch(endpoint, {
       method: 'POST',
       headers,
-      body: JSON.stringify(payload)
+      body: encoded
     });
-    const text = await res.text();
-    if (!text) {
-      log('response', `HTTP ${method} -> ${res.status} (empty/notification)`);
+
+    if (res.status === 204) {
+      log('response', `HTTP ${method} -> ${res.status} (notification)`);
       return;
     }
-    const data = JSON.parse(text);
-    if (data.error) {
+
+    const buffer = await res.arrayBuffer();
+    if (!buffer.byteLength) {
+      log('response', `HTTP ${method} -> ${res.status} (empty body)`);
+      return;
+    }
+
+    const data = rpcCodec.decode(buffer);
+    if (data && typeof data === 'object' && 'error' in data) {
       log('error', `HTTP error ${data.error.message}`, data.error);
     } else {
-      log('response', `HTTP result for ${method}`, data.result);
+      const result = data && typeof data === 'object' && 'result' in data ? data.result : data;
+      log('response', `HTTP result for ${method}`, result);
     }
   } catch (err) {
     log('error', 'HTTP request failed', err.message || err);
@@ -122,12 +130,10 @@ wsConnect.addEventListener('click', async () => {
     return;
   }
 
-  const selectedCodec = wsCodec.value === 'msgpack' ? new MsgpackRpc() : new JsonRpc();
-  const protocol = wsCodec.value === 'msgpack' ? 'msgpack' : undefined;
-  const socket = protocol ? new WebSocket(wsUrl.value.trim(), protocol) : new WebSocket(wsUrl.value.trim());
+  const socket = new WebSocket(wsUrl.value.trim(), 'msgpack');
   socket.binaryType = 'arraybuffer';
 
-  wsClient = new BrowserRpcClient(socket, { codec: selectedCodec, defaultTimeoutMs: 5000 });
+  wsClient = new BrowserRpcClient(socket, { codec: rpcCodec, defaultTimeoutMs: 5000 });
 
   wsClient.onNotification = payload => {
     log('notify', `server -> client ${payload.method}`, payload.params ?? payload);
