@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BrowserRpcClient, JsonRpc } from '../client';
+import { RpcClient, JsonRpc } from '../client';
 
 type Listener = (...args: any[]) => void;
 
@@ -51,7 +51,7 @@ class MockSocket {
 test('call sends request and resolves response', async () => {
   const socket = new MockSocket();
   const codec = new JsonRpc();
-  const client = new BrowserRpcClient(socket as any, { codec });
+  const client = new RpcClient(socket as any, { codec });
 
   const connected = client.connect();
   socket.emitOpen();
@@ -69,7 +69,7 @@ test('call sends request and resolves response', async () => {
 test('call rejects when send fails', async () => {
   const socket = new MockSocket();
   socket.throwOnSend = true;
-  const client = new BrowserRpcClient(socket as any, { codec: new JsonRpc() });
+  const client = new RpcClient(socket as any, { codec: new JsonRpc() });
 
   const connected = client.connect();
   socket.emitOpen();
@@ -79,7 +79,7 @@ test('call rejects when send fails', async () => {
 
 test('call times out if no response', async () => {
   const socket = new MockSocket();
-  const client = new BrowserRpcClient(socket as any, { codec: new JsonRpc(), defaultTimeoutMs: 5 });
+  const client = new RpcClient(socket as any, { codec: new JsonRpc(), defaultTimeoutMs: 5 });
 
   const connected = client.connect();
   socket.emitOpen();
@@ -89,7 +89,7 @@ test('call times out if no response', async () => {
 
 test('notify sends payload', async () => {
   const socket = new MockSocket();
-  const client = new BrowserRpcClient(socket as any, { codec: new JsonRpc() });
+  const client = new RpcClient(socket as any, { codec: new JsonRpc() });
 
   const connected = client.connect();
   socket.emitOpen();
@@ -104,7 +104,7 @@ test('notify sends payload', async () => {
 test('invokes onNotification for incoming notification', async () => {
   const socket = new MockSocket();
   const codec = new JsonRpc();
-  const client = new BrowserRpcClient(socket as any, { codec });
+  const client = new RpcClient(socket as any, { codec });
 
   const connected = client.connect();
   socket.emitOpen();
@@ -124,7 +124,7 @@ test('invokes onNotification for incoming notification', async () => {
 test('rejects pending call when socket closes', async () => {
   const socket = new MockSocket();
   const codec = new JsonRpc();
-  const client = new BrowserRpcClient(socket as any, { codec, defaultTimeoutMs: 50 });
+  const client = new RpcClient(socket as any, { codec, defaultTimeoutMs: 50 });
 
   const connected = client.connect();
   socket.emitOpen();

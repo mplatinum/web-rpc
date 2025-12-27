@@ -1,4 +1,4 @@
-import { BrowserRpcClient, MsgpackRpc } from '@mplatinum/web-rpc/client';
+import { RpcClient, MsgpackRpc } from '@mplatinum/web-rpc/client';
 
 const httpEndpoint = document.getElementById('http-endpoint');
 const httpUser = document.getElementById('http-user');
@@ -133,7 +133,7 @@ wsConnect.addEventListener('click', async () => {
   const socket = new WebSocket(wsUrl.value.trim(), 'msgpack');
   socket.binaryType = 'arraybuffer';
 
-  wsClient = new BrowserRpcClient(socket, { codec: rpcCodec, defaultTimeoutMs: 5000 });
+  wsClient = new RpcClient(socket, { codec: rpcCodec, defaultTimeoutMs: 5000 });
 
   wsClient.onNotification = payload => {
     log('notify', `server -> client ${payload.method}`, payload.params ?? payload);

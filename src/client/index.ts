@@ -17,7 +17,7 @@ type WebSocketLike = {
   removeEventListener?: (event: 'open' | 'close' | 'error' | 'message', listener: (...args: any[]) => void) => void;
 };
 
-export type BrowserRpcClientOptions = {
+export type RpcClientOptions = {
   codec?: BrowserCodec;
   defaultTimeoutMs?: number;
 };
@@ -26,7 +26,7 @@ export type CallOptions = {
   timeoutMs?: number;
 };
 
-export class BrowserRpcClient {
+export class RpcClient {
   private readonly socket: WebSocketLike;
   private readonly codec: BrowserCodec;
   private readonly defaultTimeoutMs: number;
@@ -38,7 +38,7 @@ export class BrowserRpcClient {
   public onStateChange?: (state: 'open' | 'closed' | 'error') => void;
   public onError?: (err: unknown) => void;
 
-  constructor(socket: WebSocketLike, options: BrowserRpcClientOptions = {}) {
+  constructor(socket: WebSocketLike, options: RpcClientOptions = {}) {
     this.socket = socket;
     this.codec = options.codec ?? new JsonRpc();
     this.defaultTimeoutMs = options.defaultTimeoutMs ?? 4000;
@@ -158,7 +158,7 @@ export class BrowserRpcClient {
       const withData = raw && typeof raw === 'object' && 'data' in (raw as any) ? (raw as any).data : raw;
       const normalized =
         typeof Blob !== 'undefined' && withData instanceof Blob ? await withData.arrayBuffer() : (withData as unknown);
-      
+
       payload = this.codec.decode(normalized);
     } catch (err) {
       this.onError?.(err);
