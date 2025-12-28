@@ -7,7 +7,6 @@ const PORT = process.env.PORT || 3000;
 const RPC_PATH = '/rpc';
 const CLIENT_DIR = path.join(__dirname, '..', 'client');
 const DIST_DIR = path.join(__dirname, '..', '..', 'dist');
-const MSGPACK_DIR = path.join(__dirname, '..', '..', 'node_modules', '@msgpack', 'msgpack', 'dist.es5+esm');
 
 const msgpackCodec = new MsgpackRpc();
 const router = new RpcRouter({
@@ -64,8 +63,6 @@ const expressHandler = new ExpressHandler({
 });
 
 app.post(RPC_PATH, expressHandler.handler);
-//app.use('/', express.static(DIST_ESM_DIR));
-app.use('/vendor/msgpack', express.static(MSGPACK_DIR));
 app.use('/', express.static(CLIENT_DIR));
 app.use('/dist', express.static(DIST_DIR));
 
