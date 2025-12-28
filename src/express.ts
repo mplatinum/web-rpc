@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import { RpcCodec, RpcId, RpcPayload } from './codec';
 import { RpcRouter } from './router';
 import { RpcError, RpcErrors } from './errors';
