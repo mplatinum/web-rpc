@@ -1,26 +1,33 @@
-const path = require('path');
-const express = require('express');
-const { WebSocketServer } = require('ws');
-const { RpcRouter, MsgpackRpc, ExpressHandler, WsTransport, RpcError, RpcErrors } = require('@mplatinum/web-rpc');
+import path from 'path';
+import express from 'express';
+import type { IncomingMessage } from 'http';
+import { WebSocketServer, type WebSocket } from 'ws';
+import { RpcRouter, MsgpackRpc, ExpressHandler, WsTransport, RpcError, RpcErrors, type SocketLike } from '@mplatinum/web-rpc';
 
-const PORT = process.env.PORT || 3000;
+type RpcState = {
+  source: 'http' | 'ws';
+  user: string | null;
+};
+
+const PORT = Number(process.env.PORT) || 3000;
 const RPC_PATH = '/rpc';
 const CLIENT_DIR = path.join(__dirname, '..', 'client');
 const DIST_DIR = path.join(__dirname, '..', '..', 'dist');
 
 const msgpackCodec = new MsgpackRpc();
-const router = new RpcRouter({
+const router = new RpcRouter<RpcState>({
   codec: msgpackCodec,
-  transport: new WsTransport({ closeOnParseError: true }),
+  transport: new WsTransport<RpcState>({ closeOnParseError: true }),
   onError: err => console.error('[router]', err)
 });
 
-router.on('ping', () => {
-  return ({ message: 'pong', at: new Date().toISOString() })
-});
+router.on('ping', (): { message: string; at: string } => ({
+  message: 'pong',
+  at: new Date().toISOString()
+}));
 
-router.on('sum', (_state, params) => {
-  const { a, b } = params || {};
+router.on('sum', (_state, params: unknown) => {
+  const { a, b } = (params ?? {}) as { a?: unknown; b?: unknown };
   const left = Number(a);
   const right = Number(b);
   if (!Number.isFinite(left) || !Number.isFinite(right)) {
@@ -29,13 +36,14 @@ router.on('sum', (_state, params) => {
   return { total: left + right };
 });
 
-router.on('echo', (state, params) => ({
+router.on('echo', (state, params: unknown) => ({
   received: params ?? null,
   via: state.source
 }));
 
-router.on('set-user', (state, params) => {
-  const name = params && typeof params.name === 'string' ? params.name.trim() : '';
+router.on('set-user', (state, params: unknown) => {
+  const maybeName = (params as { name?: unknown } | null | undefined)?.name;
+  const name = typeof maybeName === 'string' ? maybeName.trim() : '';
   if (!name) {
     return new RpcError({ error: RpcErrors.INVALID_PARAMS, message: 'Expected { name: string }' });
   }
@@ -50,11 +58,17 @@ router
   }));
 
 const app = express();
-const isMsgpack = req => (req.headers['content-type'] || '').toLowerCase().startsWith('application/msgpack');
+
+const isMsgpack = (req: IncomingMessage): boolean => {
+  const contentType = req.headers['content-type'];
+  const header = Array.isArray(contentType) ? contentType[0] : contentType ?? '';
+  return header.toLowerCase().startsWith('application/msgpack');
+};
+
 app.use(express.raw({ type: isMsgpack }));
 app.use(express.json());
 
-const expressHandler = new ExpressHandler({
+const expressHandler = new ExpressHandler<RpcState>({
   router,
   createState: req => ({
     source: 'http',
@@ -72,12 +86,12 @@ const server = app.listen(PORT, () => {
 });
 
 const wss = new WebSocketServer({ server });
-const sockets = new Set();
+const sockets = new Set<WebSocket>();
 
 wss.on('connection', socket => {
   sockets.add(socket);
-  const state = { source: 'ws', user: null };
-  const handler = router.newHandler(socket, state);
+  const state: RpcState = { source: 'ws', user: null };
+  const handler = router.newHandler(socket as unknown as SocketLike, state);
 
   handler.notifyClient('server-ready', { message: 'connected to RPC demo server' });
 
