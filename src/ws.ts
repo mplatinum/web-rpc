@@ -2,9 +2,6 @@ import type { RpcCodec, RpcId, RpcPayload, RpcRequestPayload } from './codec';
 import { RpcError, RpcErrors, rpcErrorFromJsonRpc } from './errors';
 import type { RpcRouter, RpcTransport } from './router';
 
-type MessageHandler = (data: unknown) => void;
-type CloseHandler = (code?: number, reason?: string) => void;
-
 export type WsHandlerOptions<TState> = {
   closeOnParseError?: boolean;
   serverCallTimeoutMs?: number;
@@ -21,10 +18,8 @@ export type SocketLike = {
   readyState: number;
   send(data: unknown): void;
   close(code?: number, reason?: string): void;
-  on(event: 'message', listener: MessageHandler): void;
-  on(event: 'close', listener: CloseHandler): void;
-  on(event: 'error', listener: (err: unknown) => void): void;
-  addEventListener?: (event: 'message' | 'close' | 'error', listener: MessageHandler | CloseHandler | ((err: unknown) => void)) => void;
+  on?(event: 'message' | 'close' | 'error', listener: (...args: unknown[]) => void): void;
+  addEventListener?(event: 'message' | 'close' | 'error', listener: (...args: unknown[]) => void): void;
 };
 
 export class WsHandler<TState> {
@@ -79,16 +74,23 @@ export class WsHandler<TState> {
   }
 
   private bindSocket(): void {
-    const onMessage = (data: unknown) => this.handleMessage(data);
+    const onMessage = (evt: unknown) => {
+      const data = typeof evt === 'object' && evt !== null && 'data' in (evt as Record<string, unknown>)
+        ? (evt as Record<string, unknown>).data
+        : evt;
+      this.handleMessage(data);
+    };
     const onClose = () => this.cleanupPending(new RpcError({ error: RpcErrors.INTERNAL_ERROR, message: 'Socket closed' }));
 
-    if (typeof this.socket.addEventListener === 'function') {
-      this.socket.addEventListener('message', onMessage);
-      this.socket.addEventListener('close', onClose);
-    } else {
-      this.socket.on('message', onMessage);
-      this.socket.on('close', onClose);
+    const add = this.socket.addEventListener ?? this.socket.on;
+    if (add) {
+      add.call(this.socket, 'message', onMessage);
+      add.call(this.socket, 'close', onClose);
+      add.call(this.socket, 'error', onClose);
+      return;
     }
+
+    throw new Error('Socket does not support event subscription');
   }
 
   private handleMessage(data: unknown): void {

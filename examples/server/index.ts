@@ -2,7 +2,7 @@ import path from 'path';
 import express from 'express';
 import type { IncomingMessage } from 'http';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { RpcRouter, MsgpackRpc, ExpressHandler, WsTransport, RpcError, RpcErrors, type SocketLike } from '@mplatinum/web-rpc';
+import { RpcRouter, MsgpackRpc, ExpressHandler, WsTransport, RpcError, RpcErrors } from '@mplatinum/web-rpc';
 
 type RpcState = {
   source: 'http' | 'ws';
@@ -91,7 +91,7 @@ const sockets = new Set<WebSocket>();
 wss.on('connection', socket => {
   sockets.add(socket);
   const state: RpcState = { source: 'ws', user: null };
-  const handler = router.newHandler(socket as unknown as SocketLike, state);
+  const handler = router.newHandler(socket, state);
 
   handler.notifyClient('server-ready', { message: 'connected to RPC demo server' });
 
