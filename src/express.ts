@@ -1,12 +1,13 @@
 import type { Request, Response } from 'express';
 import { RpcCodec, RpcId, RpcPayload } from './codec';
-import { RpcRouter } from './router';
+import { RpcRouter, type RpcTransport } from './router';
 import { RpcError, RpcErrors } from './errors';
 import { mapErrorToHttpStatus } from './codec';
+import type { RequestHandler } from 'express';
 
-export type ExpressHandlerOptions<TState> = {
-  router: RpcRouter<TState>;
-  createState: (req: Request) => TState | Promise<TState>;
+export type ExpressHandlerOptions = {
+  router: RpcRouter<any>;
+  createState: (req: Request) => unknown | Promise<unknown>;
   allowNotifications?: boolean;
   closeOnParseError?: boolean;
 };
@@ -17,13 +18,13 @@ const isValidId = (id: unknown): id is RpcId =>
 const buildParseError = (message: string) =>
   new RpcError({ error: RpcErrors.PARSE_ERROR, message });
 
-export class ExpressHandler<TState> {
-  private readonly router: RpcRouter<TState>;
-  private readonly createState: (req: Request) => TState | Promise<TState>;
+export class ExpressHandler {
+  private readonly router: RpcRouter<any>;
+  private readonly createState: (req: Request) => unknown | Promise<unknown>;
   private readonly allowNotifications: boolean;
   private readonly codec: RpcCodec;
 
-  constructor(options: ExpressHandlerOptions<TState>) {
+  constructor(options: ExpressHandlerOptions) {
     this.router = options.router;
     this.createState = options.createState;
     this.allowNotifications = options.allowNotifications ?? true;
@@ -65,7 +66,7 @@ export class ExpressHandler<TState> {
       return;
     }
 
-    let state: TState;
+    let state: unknown;
     try {
       state = await this.createState(req);
     } catch (err) {
@@ -110,6 +111,43 @@ export class ExpressHandler<TState> {
 
     if (!this.codec.decode) return undefined;
     return this.codec.decode(body);
+  }
+}
+
+type ExpressAppLike = {
+  post(path: string, ...handlers: RequestHandler[]): unknown;
+};
+
+export type ExpressTransportOptions<TState> = {
+  path?: string;
+  createState: (req: Request) => TState | Promise<TState>;
+  allowNotifications?: boolean;
+  closeOnParseError?: boolean;
+};
+
+export class ExpressTransport<TState = unknown> implements RpcTransport<TState, ExpressAppLike, ExpressHandler> {
+  private readonly path: string;
+  private readonly allowNotifications?: boolean;
+  private readonly closeOnParseError?: boolean;
+  private readonly createState: (req: Request) => TState | Promise<TState>;
+
+  constructor(options: ExpressTransportOptions<TState>) {
+    this.path = options.path ?? '/rpc';
+    this.allowNotifications = options.allowNotifications;
+    this.closeOnParseError = options.closeOnParseError;
+    this.createState = options.createState;
+  }
+
+  newHandler(router: RpcRouter<TState>, app: ExpressAppLike): ExpressHandler {
+    const handler = new ExpressHandler({
+      router,
+      createState: this.createState,
+      allowNotifications: this.allowNotifications,
+      closeOnParseError: this.closeOnParseError
+    });
+
+    app.post(this.path, handler.handler as RequestHandler);
+    return handler;
   }
 }
 

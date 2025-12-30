@@ -12,27 +12,38 @@ type HandlerEntry<TState> = {
 };
 
 export interface RpcTransport<TState, TSocket = unknown, THandler = unknown> {
-  newHandler(router: RpcRouter<TState, any>, socket: TSocket, state: TState): THandler;
+  newHandler(router: RpcRouter<TState>, socket: TSocket, state: TState): THandler;
 }
 
-export type RpcRouterOptions<TState, TTransport extends RpcTransport<TState, unknown, unknown> = WsTransport<TState>> = {
+type TransportMap<TState> = Record<string, RpcTransport<TState, any, any>>;
+
+export type RpcRouterOptions<TState> = {
   codec?: RpcCodec;
-  transport?: TTransport;
+  transport?: RpcTransport<TState, unknown, unknown> | TransportMap<TState>;
   onError?: (err: unknown) => void;
 };
 
-type TransportSocket<TTransport> = TTransport extends RpcTransport<any, infer TSocket, any> ? TSocket : never;
-type TransportHandler<TTransport> = TTransport extends RpcTransport<any, any, infer THandler> ? THandler : never;
-
-export class RpcRouter<TState, TTransport extends RpcTransport<TState, unknown, unknown> = WsTransport<TState>> {
+export class RpcRouter<TState> {
   readonly codec: RpcCodec;
-  readonly transport: TTransport;
+  readonly transports: TransportMap<TState>;
+  private readonly defaultTransportKey: string;
   private readonly handlers = new Map<string, HandlerEntry<TState>>();
   private readonly onError?: (err: unknown) => void;
 
-  constructor(opts: RpcRouterOptions<TState, TTransport> = {}) {
+  constructor(opts: RpcRouterOptions<TState> = {}) {
     this.codec = opts.codec ?? new JsonRpc();
-    this.transport = (opts.transport ?? new WsTransport()) as TTransport;
+
+    if (opts.transport && 'newHandler' in opts.transport) {
+      this.transports = { default: opts.transport as RpcTransport<TState, any, any> };
+      this.defaultTransportKey = 'default';
+    } else if (opts.transport && Object.keys(opts.transport).length) {
+      this.transports = opts.transport as TransportMap<TState>;
+      this.defaultTransportKey = Object.keys(this.transports)[0];
+    } else {
+      this.transports = { default: new WsTransport() as RpcTransport<TState, any, any> };
+      this.defaultTransportKey = 'default';
+    }
+
     this.onError = opts.onError;
   }
 
@@ -41,8 +52,12 @@ export class RpcRouter<TState, TTransport extends RpcTransport<TState, unknown, 
     return this;
   }
 
-  protected(predicate: Predicate<TState>): RpcRouterScope<TState, TTransport> {
+  protected(predicate: Predicate<TState>): RpcRouterScope<TState> {
     return new RpcRouterScope(this, predicate);
+  }
+
+  get transport(): RpcTransport<TState, any, any> {
+    return this.transports[this.defaultTransportKey];
   }
 
   async call(name: string, state: TState, params: unknown): Promise<unknown> {
@@ -75,16 +90,27 @@ export class RpcRouter<TState, TTransport extends RpcTransport<TState, unknown, 
     this.handlers.set(name, { handler, predicate });
   }
 
-  newHandler(socket: TransportSocket<TTransport>, state: TState): TransportHandler<TTransport> {
-    return this.transport.newHandler(this, socket, state) as TransportHandler<TTransport>;
+  newHandler(name: string, socket: unknown, state?: TState): unknown;
+  newHandler(socket: unknown, state: TState): unknown;
+  newHandler(arg1: unknown, arg2: unknown, arg3?: unknown): unknown {
+    if (typeof arg1 === 'string') {
+      const transport = this.transports[arg1];
+      if (!transport) {
+        throw new RpcError({ error: RpcErrors.INVALID_REQUEST, message: `Unknown transport: ${arg1}` });
+      }
+      return transport.newHandler(this, arg2, arg3 as TState);
+    }
+
+    const transport = this.transports[this.defaultTransportKey];
+    return transport.newHandler(this, arg1, arg2 as TState);
   }
 }
 
-export class RpcRouterScope<TState, TTransport extends RpcTransport<TState, unknown, unknown> = WsTransport<TState>> {
-  private readonly router: RpcRouter<TState, TTransport>;
+export class RpcRouterScope<TState> {
+  private readonly router: RpcRouter<TState>;
   private readonly predicate: Predicate<TState>;
 
-  constructor(router: RpcRouter<TState, TTransport>, predicate: Predicate<TState>) {
+  constructor(router: RpcRouter<TState>, predicate: Predicate<TState>) {
     this.router = router;
     this.predicate = predicate;
   }
@@ -94,7 +120,7 @@ export class RpcRouterScope<TState, TTransport extends RpcTransport<TState, unkn
     return this;
   }
 
-  protected(predicate: Predicate<TState>): RpcRouterScope<TState, TTransport> {
+  protected(predicate: Predicate<TState>): RpcRouterScope<TState> {
     const combined: Predicate<TState> = async state =>
       (await this.predicate(state)) && (await predicate(state));
     return new RpcRouterScope(this.router, combined);
