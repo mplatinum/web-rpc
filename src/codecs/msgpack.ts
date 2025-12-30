@@ -1,27 +1,48 @@
-import { encode as msgpackEncode, decode as msgpackDecode } from '@msgpack/msgpack';
 import { RpcError, RpcErrors } from '../errors';
 import { RpcCodec, RpcErrorPayload, RpcPayload, RpcRequestPayload, RpcId } from './types';
 import { rpcErrorToJsonRpc, unwrapDataContainer, toUint8Array } from './utils';
+
+type MsgpackModule = typeof import('@msgpack/msgpack');
+
+let cachedMsgpack: MsgpackModule | undefined;
+
+const loadMsgpack = (): MsgpackModule => {
+  if (cachedMsgpack) return cachedMsgpack;
+  try {
+    cachedMsgpack = require('@msgpack/msgpack') as MsgpackModule;
+    return cachedMsgpack;
+  } catch (err) {
+    throw new RpcError({
+      error: RpcErrors.INTERNAL_ERROR,
+      message: 'Msgpack codec requires @msgpack/msgpack. Install it to use this codec.',
+      data: err instanceof Error ? err.message : undefined
+    });
+  }
+};
 
 export class MsgpackRpc implements RpcCodec {
   public readonly contentType = 'application/msgpack';
 
   encodeRequest(data: RpcRequestPayload): Uint8Array {
+    const { encode } = loadMsgpack();
     if (typeof data.id === 'undefined') {
-      return msgpackEncode([2, data.method, data.params ?? []]);
+      return encode([2, data.method, data.params ?? []]);
     }
-    return msgpackEncode([0, data.id ?? null, data.method, data.params ?? []]);
+    return encode([0, data.id ?? null, data.method, data.params ?? []]);
   }
 
   encodeResponse(id: RpcId, data: unknown): Uint8Array {
-    return msgpackEncode([1, id ?? null, null, data ?? null]);
+    const { encode } = loadMsgpack();
+    return encode([1, id ?? null, null, data ?? null]);
   }
 
   encodeError(id: RpcId, error: RpcError): Uint8Array {
-    return msgpackEncode([1, id ?? null, rpcErrorToJsonRpc(error), null]);
+    const { encode } = loadMsgpack();
+    return encode([1, id ?? null, rpcErrorToJsonRpc(error), null]);
   }
 
   decode(data: unknown): RpcPayload {
+    const { decode } = loadMsgpack();
     const unwrapped = unwrapDataContainer(data);
     if (unwrapped !== data) {
       return this.decode(unwrapped);
@@ -29,7 +50,7 @@ export class MsgpackRpc implements RpcCodec {
 
     const bytes = toUint8Array(unwrapped);
     if (bytes) {
-      return this.fromMsgpackFrame(msgpackDecode(bytes));
+      return this.fromMsgpackFrame(decode(bytes));
     }
 
     return this.fromMsgpackFrame(unwrapped);

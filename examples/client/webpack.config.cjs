@@ -10,7 +10,8 @@ module.exports = {
     clean: true
   },
   resolve: {
-    extensions: ['.js']
+    extensions: ['.js'],
+    symlinks: false
   },
   devtool: 'source-map',
   devServer: {
