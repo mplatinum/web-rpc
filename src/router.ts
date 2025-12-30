@@ -12,37 +12,47 @@ type HandlerEntry<TState> = {
 };
 
 export interface RpcTransport<TState, TSocket = unknown, THandler = unknown> {
-  newHandler(router: RpcRouter<TState>, socket: TSocket, state: TState): THandler;
+  newHandler(router: RpcRouter<TState, any>, socket: TSocket, state: TState): THandler;
 }
 
 type TransportMap<TState> = Record<string, RpcTransport<TState, any, any>>;
+type DefaultTransports<TState> = { ws: WsTransport<TState> };
+type InferState<TTransports> = TTransports extends TransportMap<infer S> ? S : unknown;
 
-export type RpcRouterOptions<TState> = {
+type TransportNewHandlerArgs<TState, TTransport> = TTransport extends {
+  newHandler(router: RpcRouter<TState, any>, ...args: infer Rest): any;
+}
+  ? Rest
+  : [unknown, TState];
+
+type TransportHandler<TTransport> = TTransport extends {
+  newHandler(router: RpcRouter<any, any>, ...args: any): infer Handler;
+}
+  ? Handler
+  : unknown;
+
+export type RpcRouterOptions<TState, TTransports extends TransportMap<TState> = TransportMap<TState>> = {
   codec?: RpcCodec;
-  transport?: RpcTransport<TState, unknown, unknown> | TransportMap<TState>;
+  transport?: TTransports;
   onError?: (err: unknown) => void;
 };
 
-export class RpcRouter<TState> {
+export class RpcRouter<
+  TState,
+  TTransports extends TransportMap<TState> = TransportMap<TState>
+> {
   readonly codec: RpcCodec;
-  readonly transports: TransportMap<TState>;
-  private readonly defaultTransportKey: string;
+  readonly transports: TTransports;
+  private readonly defaultTransportKey: keyof TTransports & string;
   private readonly handlers = new Map<string, HandlerEntry<TState>>();
   private readonly onError?: (err: unknown) => void;
 
-  constructor(opts: RpcRouterOptions<TState> = {}) {
+  constructor(opts: RpcRouterOptions<TState, TTransports> = {}) {
     this.codec = opts.codec ?? new JsonRpc();
 
-    if (opts.transport && 'newHandler' in opts.transport) {
-      this.transports = { default: opts.transport as RpcTransport<TState, any, any> };
-      this.defaultTransportKey = 'default';
-    } else if (opts.transport && Object.keys(opts.transport).length) {
-      this.transports = opts.transport as TransportMap<TState>;
-      this.defaultTransportKey = Object.keys(this.transports)[0];
-    } else {
-      this.transports = { default: new WsTransport() as RpcTransport<TState, any, any> };
-      this.defaultTransportKey = 'default';
-    }
+    const normalized = this.normalizeTransports(opts.transport as TTransports | undefined);
+    this.transports = normalized.transports;
+    this.defaultTransportKey = normalized.defaultKey;
 
     this.onError = opts.onError;
   }
@@ -56,7 +66,7 @@ export class RpcRouter<TState> {
     return new RpcRouterScope(this, predicate);
   }
 
-  get transport(): RpcTransport<TState, any, any> {
+  get transport(): TTransports[keyof TTransports & string] {
     return this.transports[this.defaultTransportKey];
   }
 
@@ -90,27 +100,37 @@ export class RpcRouter<TState> {
     this.handlers.set(name, { handler, predicate });
   }
 
-  newHandler(name: string, socket: unknown, state?: TState): unknown;
-  newHandler(socket: unknown, state: TState): unknown;
-  newHandler(arg1: unknown, arg2: unknown, arg3?: unknown): unknown {
-    if (typeof arg1 === 'string') {
-      const transport = this.transports[arg1];
-      if (!transport) {
-        throw new RpcError({ error: RpcErrors.INVALID_REQUEST, message: `Unknown transport: ${arg1}` });
-      }
-      return transport.newHandler(this, arg2, arg3 as TState);
+  newHandler<K extends keyof TTransports & string>(
+    name: K,
+    ...args: TransportNewHandlerArgs<TState, TTransports[K]>
+  ): TransportHandler<TTransports[K]> {
+    const transport = this.transports[name];
+    if (!transport) {
+      throw new RpcError({ error: RpcErrors.INVALID_REQUEST, message: `Unknown transport: ${name}` });
+    }
+    return transport.newHandler(this, ...(args as TransportNewHandlerArgs<TState, RpcTransport<TState>>)) as TransportHandler<
+      TTransports[K]
+    >;
+  }
+
+  private normalizeTransports(
+    transport: TTransports | undefined
+  ): { transports: TTransports; defaultKey: keyof TTransports & string } {
+    if (transport && typeof transport === 'object' && Object.keys(transport).length) {
+      const key = Object.keys(transport)[0] as keyof TTransports & string;
+      return { transports: transport, defaultKey: key };
     }
 
-    const transport = this.transports[this.defaultTransportKey];
-    return transport.newHandler(this, arg1, arg2 as TState);
+    const normalized = { ws: new WsTransport<TState>() as RpcTransport<TState, any, any> } as unknown as TTransports;
+    return { transports: normalized, defaultKey: 'ws' as keyof TTransports & string };
   }
 }
 
 export class RpcRouterScope<TState> {
-  private readonly router: RpcRouter<TState>;
+  private readonly router: RpcRouter<TState, any>;
   private readonly predicate: Predicate<TState>;
 
-  constructor(router: RpcRouter<TState>, predicate: Predicate<TState>) {
+  constructor(router: RpcRouter<TState, any>, predicate: Predicate<TState>) {
     this.router = router;
     this.predicate = predicate;
   }
@@ -129,4 +149,16 @@ export class RpcRouterScope<TState> {
   call(name: string, state: TState, params: unknown): Promise<unknown> {
     return this.router.call(name, state, params);
   }
+}
+
+export function createRouter<TTransports extends TransportMap<any>>(
+  opts: RpcRouterOptions<InferState<TTransports>, TTransports>
+): RpcRouter<InferState<TTransports>, TTransports>;
+export function createRouter<TState = unknown>(
+  opts?: RpcRouterOptions<TState, TransportMap<TState>>
+): RpcRouter<TState, TransportMap<TState>>;
+export function createRouter<TState, TTransports extends TransportMap<TState>>(
+  opts: RpcRouterOptions<TState, TTransports> = {} as RpcRouterOptions<TState, TTransports>
+): RpcRouter<TState, TTransports> {
+  return new RpcRouter<TState, TTransports>(opts);
 }

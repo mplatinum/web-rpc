@@ -2,7 +2,7 @@ import path from 'path';
 import express from 'express';
 import type { IncomingMessage } from 'http';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { RpcRouter, MsgpackRpc, WsTransport, RpcError, RpcErrors, ExpressTransport } from '@mplatinum/web-rpc';
+import { createRouter, MsgpackRpc, WsTransport, RpcError, RpcErrors, ExpressTransport } from '@mplatinum/web-rpc';
 
 type RpcState = {
   source: 'http' | 'ws';
@@ -15,11 +15,11 @@ const CLIENT_DIR = path.join(__dirname, '..', 'client');
 const DIST_DIR = path.join(__dirname, '..', '..', 'dist');
 
 const msgpackCodec = new MsgpackRpc();
-const router = new RpcRouter<RpcState>({
+const router = createRouter({
   codec: msgpackCodec,
   transport: {
-    ws: new WsTransport({ closeOnParseError: true }),
-    http: new ExpressTransport({
+    ws: new WsTransport<RpcState>({ closeOnParseError: true }),
+    http: new ExpressTransport<RpcState>({
       path: RPC_PATH,
       createState: req => ({
         source: 'http',
@@ -93,7 +93,7 @@ const sockets = new Set<WebSocket>();
 wss.on('connection', socket => {
   sockets.add(socket);
   const state: RpcState = { source: 'ws', user: null };
-  const handler = router.newHandler(socket, state) as { notifyClient: (method: string, params: unknown) => void };
+  const handler = router.newHandler('ws', socket, state);
 
   handler.notifyClient('server-ready', { message: 'connected to RPC demo server' });
 

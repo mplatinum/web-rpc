@@ -192,7 +192,7 @@ export class WsTransport<TState> implements RpcTransport<TState, SocketLike, WsH
     this.handlerOptions = options;
   }
 
-  newHandler(router: RpcRouter<TState>, socket: SocketLike, state: TState): WsHandler<TState> {
+  newHandler(router: RpcRouter<TState, any>, socket: SocketLike, state: TState): WsHandler<TState> {
     return new WsHandler(router, socket, state, { ...this.handlerOptions, codec: router.codec });
   }
 }

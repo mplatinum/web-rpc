@@ -139,7 +139,7 @@ test('newHandler builds transport-backed handler with router codec', async () =>
   router.on('ping', () => 'pong');
 
   const socket = new MockSocket();
-  const handler = router.newHandler(socket, {});
+  const handler = router.newHandler('ws', socket, {});
 
   assert.ok(handler instanceof WsHandler);
 
