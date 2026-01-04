@@ -32,7 +32,6 @@ const router = createRouter({
   transport: {
     ws: new WsTransport<RpcState>({ closeOnParseError: true }),
     http: new ExpressTransport<RpcState>({
-      path: RPC_PATH,
       createState: req => ({
         source: 'http',
         user: req.header('x-demo-user') ?? null
@@ -77,7 +76,7 @@ app.use(express.json());
 
 app.use('/', express.static(CLIENT_DIR));
 
-router.newHandler('http', app);
+app.post(RPC_PATH, router.newHandler('http'));
 
 const server = app.listen(PORT, () => {
   console.log(`[http] listening on http://localhost:${PORT}`);

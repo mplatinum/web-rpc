@@ -179,7 +179,7 @@ export class WsHandler<TState> {
 
 export type WsTransportOptions<TState> = Omit<WsHandlerOptions<TState>, 'codec'>;
 
-export class WsTransport<TState> implements RpcTransport<TState, SocketLike, WsHandler<TState>> {
+export class WsTransport<TState> implements RpcTransport<TState, [SocketLike, TState], WsHandler<TState>> {
   private readonly handlerOptions?: WsTransportOptions<TState>;
 
   constructor(options?: WsTransportOptions<TState>) {

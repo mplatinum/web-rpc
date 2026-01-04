@@ -15,18 +15,18 @@ type HandlerEntry<TState> = {
   errorHandler?: RouteErrorHandler<TState, any>;
 };
 
-export interface RpcTransport<TState, TSocket = unknown, THandler = unknown> {
-  newHandler(router: RpcRouter<TState, any>, socket: TSocket, state: TState): THandler;
+export interface RpcTransport<TState, TArgs extends unknown[] = unknown[], THandler = unknown> {
+  newHandler(router: RpcRouter<TState, any>, ...args: TArgs): THandler;
 }
 
-type TransportMap<TState> = Record<string, RpcTransport<TState, any, any>>;
+type TransportMap<TState> = Record<string, RpcTransport<TState, any[], any>>;
 type InferState<TTransports> = TTransports extends TransportMap<infer S> ? S : unknown;
 
 type TransportNewHandlerArgs<TState, TTransport> = TTransport extends {
   newHandler(router: RpcRouter<TState, any>, ...args: infer Rest): any;
 }
   ? Rest
-  : [unknown, TState];
+  : unknown[];
 
 type TransportHandler<TTransport> = TTransport extends {
   newHandler(router: RpcRouter<any, any>, ...args: any): infer Handler;
@@ -169,7 +169,7 @@ export class RpcRouter<
       return { transports: transport, defaultKey: key };
     }
 
-    const normalized = { ws: new WsTransport<TState>() as RpcTransport<TState, any, any> } as unknown as TTransports;
+    const normalized = { ws: new WsTransport<TState>() as RpcTransport<TState, any[], any> } as unknown as TTransports;
     return { transports: normalized, defaultKey: 'ws' as keyof TTransports & string };
   }
 }
