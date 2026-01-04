@@ -53,6 +53,7 @@ export class RpcClient {
     this.bindSocket();
   }
 
+  /* Used for tests */
   connect(): Promise<void> {
     if (this.socket.readyState === 1) {
       this.setState('open');
