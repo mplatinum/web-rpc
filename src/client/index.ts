@@ -1,4 +1,4 @@
-import { type z, type ZodTypeAny } from 'zod';
+import { type z, type ZodType } from 'zod';
 import { RpcId, RpcPayload, RpcRequestPayload } from '../codec';
 import { RpcError, RpcErrors } from '../errors';
 import { BrowserCodec, JsonRpc, MsgpackRpc } from './codecs';
@@ -7,7 +7,7 @@ type Pending = {
   resolve: (value: any) => void;
   reject: (err: unknown) => void;
   timeout?: ReturnType<typeof setTimeout>;
-  schema?: ZodTypeAny;
+  schema?: ZodType;
 };
 
 type WebSocketLike = {
@@ -25,7 +25,7 @@ export type RpcClientOptions = {
   defaultTimeoutMs?: number;
 };
 
-export type CallOptions<TSchema extends ZodTypeAny = ZodTypeAny> = {
+export type CallOptions<TSchema extends ZodType = ZodType> = {
   timeoutMs?: number;
   schema?: TSchema;
 };
@@ -98,11 +98,11 @@ export class RpcClient {
     this.socket.close();
   }
 
-  call<TSchema extends ZodTypeAny>(
+  call<TSchema extends ZodType>(
     method: string,
     params: unknown,
     opts: CallOptions<TSchema> = {} as CallOptions<TSchema>
-  ): Promise<TSchema extends ZodTypeAny ? z.infer<TSchema> : unknown> {
+  ): Promise<TSchema extends ZodType ? z.infer<TSchema> : unknown> {
     if (!this.isOpen()) {
       return Promise.reject(new Error('WebSocket is not connected'));
     }
@@ -115,13 +115,13 @@ export class RpcClient {
       return Promise.reject(err);
     }
 
-    return new Promise<TSchema extends ZodTypeAny ? z.infer<TSchema> : unknown>((resolve, reject) => {
+    return new Promise<TSchema extends ZodType ? z.infer<TSchema> : unknown>((resolve, reject) => {
       const timeout = setTimeout(() => {
         this.pending.delete(id);
         reject(new Error(`Timeout after ${opts.timeoutMs ?? this.defaultTimeoutMs}ms`));
       }, opts.timeoutMs ?? this.defaultTimeoutMs);
 
-      this.pending.set(id, { resolve, reject, timeout, schema: opts.schema as ZodTypeAny | undefined });
+      this.pending.set(id, { resolve, reject, timeout, schema: opts.schema as ZodType | undefined });
     });
   }
 
@@ -212,7 +212,7 @@ export class RpcClient {
     this.onStateChange?.(state);
   }
 
-  private validateWithSchema<T>(schema: ZodTypeAny | undefined, value: T): T {
+  private validateWithSchema<T>(schema: ZodType | undefined, value: T): T {
     if (!schema) return value;
     const parsed = schema.safeParse(value);
     if (!parsed.success) {

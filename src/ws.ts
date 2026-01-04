@@ -6,7 +6,6 @@ import type { PendingServerCall, ServerCallOptions } from './transport';
 export type WsHandlerOptions<TState> = {
   closeOnParseError?: boolean;
   serverCallTimeoutMs?: number;
-  codec?: RpcCodec;
 };
 
 export type SocketLike = {
@@ -32,7 +31,7 @@ export class WsHandler<TState> {
     this.router = router;
     this.socket = socket;
     this.state = initialState;
-    this.codec = options?.codec ?? router.codec;
+    this.codec = router.codec;
     this.closeOnParseError = options?.closeOnParseError ?? false;
     this.serverCallTimeoutMs = options?.serverCallTimeoutMs ?? 5000;
 
@@ -177,7 +176,7 @@ export class WsHandler<TState> {
   }
 }
 
-export type WsTransportOptions<TState> = Omit<WsHandlerOptions<TState>, 'codec'>;
+export type WsTransportOptions<TState> = WsHandlerOptions<TState>;
 
 export class WsTransport<TState> implements RpcTransport<TState, [SocketLike, TState], WsHandler<TState>> {
   private readonly handlerOptions?: WsTransportOptions<TState>;
@@ -187,6 +186,6 @@ export class WsTransport<TState> implements RpcTransport<TState, [SocketLike, TS
   }
 
   newHandler(router: RpcRouter<TState, any>, socket: SocketLike, state: TState): WsHandler<TState> {
-    return new WsHandler(router, socket, state, { ...this.handlerOptions, codec: router.codec });
+    return new WsHandler(router, socket, state, { ...this.handlerOptions });
   }
 }

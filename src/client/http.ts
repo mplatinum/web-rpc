@@ -1,4 +1,4 @@
-import { type z, type ZodTypeAny } from 'zod';
+import { type z, type ZodType } from 'zod';
 import { RpcCodec, RpcPayload, RpcRequestPayload } from '../codec';
 import { RpcError, RpcErrors, rpcErrorFromJsonRpc } from '../errors';
 
@@ -10,10 +10,9 @@ export type HttpClientOptions = {
   getAuthToken?: () => string | Promise<string>;
 };
 
-export type HttpCallOptions<TSchema extends ZodTypeAny = ZodTypeAny> = {
+export type HttpCallOptions<TSchema extends ZodType = ZodType> = {
   timeoutMs?: number;
   signal?: AbortSignal;
-  codec?: RpcCodec;
   schema?: TSchema;
 };
 
@@ -36,15 +35,14 @@ export class RpcHttpClient {
     this.getAuthToken = options.getAuthToken;
   }
 
-  async call<TSchema extends ZodTypeAny>(
+  async call<TSchema extends ZodType>(
     method: string,
     params: unknown,
     opts: HttpCallOptions<TSchema> = {} as HttpCallOptions<TSchema>
-  ): Promise<TSchema extends ZodTypeAny ? z.infer<TSchema> : unknown> {
-    const codec = opts?.codec ?? this.codec;
+  ): Promise<TSchema extends ZodType ? z.infer<TSchema> : unknown> {
     const id = Date.now();
     const payload: RpcRequestPayload = { id, method, params };
-    const headers: Record<string, string> = { 'content-type': codec.contentType };
+    const headers: Record<string, string> = { 'content-type': this.codec.contentType };
 
     if (this.getAuthToken) {
       const token = await this.getAuthToken();
@@ -61,12 +59,12 @@ export class RpcHttpClient {
       const response = await this.fetchImpl(this.endpoint, {
         method: 'POST',
         headers,
-        body: codec.encodeRequest(payload) as BodyInit,
+        body: this.codec.encodeRequest(payload) as BodyInit,
         signal: controller.signal
       });
 
-      const raw = codec.contentType.includes('json') ? await response.text() : await response.arrayBuffer();
-      const decoded: RpcPayload = codec.decode ? codec.decode(raw) : (JSON.parse(raw as string) as RpcPayload);
+      const raw = this.codec.contentType.includes('json') ? await response.text() : await response.arrayBuffer();
+      const decoded: RpcPayload = this.codec.decode ? this.codec.decode(raw) : (JSON.parse(raw as string) as RpcPayload);
 
       if ('error' in decoded) {
         throw rpcErrorFromJsonRpc(decoded.error);
@@ -74,9 +72,9 @@ export class RpcHttpClient {
 
       if ('result' in decoded) {
         return this.validateWithSchema(
-          opts.schema as ZodTypeAny | undefined,
+          opts.schema as ZodType | undefined,
           decoded.result
-        ) as TSchema extends ZodTypeAny ? z.infer<TSchema> : unknown;
+        ) as TSchema extends ZodType ? z.infer<TSchema> : unknown;
       }
 
       throw new RpcError({ error: RpcErrors.INVALID_REQUEST, message: 'Invalid RPC response' });
@@ -113,7 +111,7 @@ export class RpcHttpClient {
     }
   }
 
-  private validateWithSchema<T>(schema: ZodTypeAny | undefined, value: T): T {
+  private validateWithSchema<T>(schema: ZodType | undefined, value: T): T {
     if (!schema) return value;
     const parsed = schema.safeParse(value);
     if (!parsed.success) {

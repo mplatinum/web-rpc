@@ -1,4 +1,4 @@
-import { type z, type ZodTypeAny } from 'zod';
+import { type z, type ZodType } from 'zod';
 import { RpcCodec } from './codec';
 import { JsonRpc } from './codecs';
 import { WsTransport } from './ws';
@@ -10,7 +10,7 @@ type RouteErrorHandler<TState, TParams> = (state: TState, params: TParams, err: 
 
 type HandlerEntry<TState> = {
   handler: Handler<TState, any>;
-  schema: ZodTypeAny;
+  schema: ZodType;
   predicate?: Predicate<TState>;
   errorHandler?: RouteErrorHandler<TState, any>;
 };
@@ -56,7 +56,7 @@ export class RpcRouter<
     this.defaultTransportKey = normalized.defaultKey;
   }
 
-  private addHandler<TSchema extends ZodTypeAny>(
+  private addHandler<TSchema extends ZodType>(
     name: string,
     schema: TSchema,
     handler: Handler<TState, z.infer<TSchema>>,
@@ -67,7 +67,7 @@ export class RpcRouter<
     return entry;
   }
 
-  on<TSchema extends ZodTypeAny>(
+  on<TSchema extends ZodType>(
     name: string,
     schema: TSchema,
     handler: Handler<TState, z.infer<TSchema>>
@@ -113,7 +113,7 @@ export class RpcRouter<
     }
   }
 
-  _registerProtected<TSchema extends ZodTypeAny>(
+  _registerProtected<TSchema extends ZodType>(
     name: string,
     schema: TSchema,
     handler: Handler<TState, z.infer<TSchema>>,
@@ -198,7 +198,7 @@ export class RpcRouterScope<TState> {
     this.predicate = predicate;
   }
 
-  on<TSchema extends ZodTypeAny>(
+  on<TSchema extends ZodType>(
     name: string,
     schema: TSchema,
     handler: Handler<TState, z.infer<TSchema>>
