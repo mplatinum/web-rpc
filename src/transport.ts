@@ -1,3 +1,5 @@
+import type { RpcCodec } from './codec';
+
 export type MessageHandler = (data: unknown) => void;
 export type CloseHandler = (code?: number, reason?: string) => void;
 
@@ -12,3 +14,14 @@ export interface StatefulTransport {
 export type TransportAdapterFactory<TState> = (
   createState: () => TState
 ) => StatefulTransport & { state: TState };
+
+export type ServerCallOptions = {
+  timeoutMs?: number;
+  codec?: RpcCodec;
+};
+
+export type PendingServerCall = {
+  resolve: (value: unknown) => void;
+  reject: (err: unknown) => void;
+  timeout?: NodeJS.Timeout;
+};

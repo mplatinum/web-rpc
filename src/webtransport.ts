@@ -1,17 +1,11 @@
 import { RpcCodec, RpcId, RpcPayload, RpcRequestPayload } from './codec';
 import { RpcError, RpcErrors, rpcErrorFromJsonRpc, toRpcError } from './errors';
 import { RpcRouter } from './router';
-import { StatefulTransport } from './transport';
+import type { PendingServerCall, ServerCallOptions, StatefulTransport } from './transport';
 
 export type WebTransportHandlerOptions<TState> = {
   codec?: RpcCodec;
   serverCallTimeoutMs?: number;
-};
-
-type PendingCall = {
-  resolve: (value: unknown) => void;
-  reject: (err: unknown) => void;
-  timeout?: NodeJS.Timeout;
 };
 
 export class WebTransportHandler<TState> {
@@ -21,7 +15,7 @@ export class WebTransportHandler<TState> {
   private readonly codec: RpcCodec;
   private readonly serverCallTimeoutMs: number;
   private nextId = 1;
-  private readonly pending = new Map<RpcId, PendingCall>();
+  private readonly pending = new Map<RpcId, PendingServerCall>();
 
   constructor(router: RpcRouter<TState>, transport: StatefulTransport, state: TState, opts?: WebTransportHandlerOptions<TState>) {
     this.router = router;
@@ -35,7 +29,7 @@ export class WebTransportHandler<TState> {
     this.transport.onError?.(err => this.rejectPending(err));
   }
 
-  async callClient(method: string, params: unknown, opts?: { timeoutMs?: number; codec?: RpcCodec }): Promise<unknown> {
+  async callClient(method: string, params: unknown, opts?: ServerCallOptions): Promise<unknown> {
     const id = this.generateId();
     const codec = opts?.codec ?? this.codec;
     const timeoutMs = opts?.timeoutMs ?? this.serverCallTimeoutMs;

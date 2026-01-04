@@ -1,17 +1,12 @@
 import type { RpcCodec, RpcId, RpcPayload, RpcRequestPayload } from './codec';
 import { RpcError, RpcErrors, rpcErrorFromJsonRpc, toRpcError } from './errors';
 import type { RpcRouter, RpcTransport } from './router';
+import type { PendingServerCall, ServerCallOptions } from './transport';
 
 export type WsHandlerOptions<TState> = {
   closeOnParseError?: boolean;
   serverCallTimeoutMs?: number;
   codec?: RpcCodec;
-};
-
-type PendingCall = {
-  resolve: (value: unknown) => void;
-  reject: (err: unknown) => void;
-  timeout?: NodeJS.Timeout;
 };
 
 export type SocketLike = {
@@ -29,7 +24,7 @@ export class WsHandler<TState> {
   private readonly codec: RpcCodec;
   private readonly closeOnParseError: boolean;
   private readonly serverCallTimeoutMs: number;
-  private readonly pending = new Map<RpcId, PendingCall>();
+  private readonly pending = new Map<RpcId, PendingServerCall>();
   private defaultHandler?: (data: unknown) => void;
   private nextId = 1;
 
@@ -49,7 +44,7 @@ export class WsHandler<TState> {
     return this;
   }
 
-  async callClient(method: string, params: unknown, opts?: { timeoutMs?: number; codec?: RpcCodec }): Promise<unknown> {
+  async callClient(method: string, params: unknown, opts?: ServerCallOptions): Promise<unknown> {
     const id = this.generateId();
     const codec = opts?.codec ?? this.codec;
     const timeoutMs = opts?.timeoutMs ?? this.serverCallTimeoutMs;

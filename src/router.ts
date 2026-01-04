@@ -20,7 +20,6 @@ export interface RpcTransport<TState, TSocket = unknown, THandler = unknown> {
 }
 
 type TransportMap<TState> = Record<string, RpcTransport<TState, any, any>>;
-type DefaultTransports<TState> = { ws: WsTransport<TState> };
 type InferState<TTransports> = TTransports extends TransportMap<infer S> ? S : unknown;
 
 type TransportNewHandlerArgs<TState, TTransport> = TTransport extends {
