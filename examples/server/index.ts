@@ -31,7 +31,7 @@ const SetUserMessage = z.object({
 const router = createRouter({
   codec: msgpackCodec,
   transport: {
-    ws: new WsTransport<RpcState>({ errorOnParseError: true }),
+    ws: new WsTransport<RpcState>({ sendParseErrors: true }),
     http: new ExpressTransport<RpcState>({
       createState: req => ({
         source: 'http',

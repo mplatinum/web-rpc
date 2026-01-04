@@ -160,3 +160,59 @@ test('rejects pending call when socket closes', async () => {
 
   await assert.rejects(() => pending, /Socket closed/);
 });
+
+test('forwards unsolicited errors to onError', async () => {
+  const socket = new MockSocket();
+  const codec = new JsonRpc();
+  const client = new RpcClient(socket as any, { codec });
+
+  const connected = client.connect();
+  socket.emitOpen();
+  await connected;
+
+  const seen: unknown[] = [];
+  client.onError = err => seen.push(err);
+
+  socket.emitMessage(
+    JSON.stringify({
+      jsonrpc: '2.0',
+      id: null,
+      error: { code: -32700, message: 'Parse error' }
+    })
+  );
+
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(seen.length, 1);
+  const err = seen[0] as any;
+  assert.ok(err instanceof RpcError);
+  assert.equal(err.error, RpcErrors.PARSE_ERROR);
+});
+
+test('forwards bare code/message errors to onError', async () => {
+  const socket = new MockSocket();
+  const codec = new JsonRpc();
+  const client = new RpcClient(socket as any, { codec });
+
+  const connected = client.connect();
+  socket.emitOpen();
+  await connected;
+
+  let received: RpcError | undefined;
+  client.onError = err => {
+    if (err instanceof RpcError) {
+      received = err;
+    }
+  };
+
+  socket.emitMessage(
+    JSON.stringify({
+      jsonrpc: '2.0',
+      code: -32700,
+      message: 'Parse error'
+    })
+  );
+
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.ok(received);
+  assert.equal(received?.error, RpcErrors.PARSE_ERROR);
+});

@@ -1,6 +1,6 @@
 import { type z, type ZodType } from 'zod';
 import { RpcId, RpcPayload, RpcRequestPayload } from '../codec';
-import { RpcError, RpcErrors } from '../errors';
+import { RpcError, RpcErrors, rpcErrorFromJsonRpc } from '../errors';
 import { BrowserCodec, JsonRpc, MsgpackRpc } from './codecs';
 
 type Pending = {
@@ -177,7 +177,12 @@ export class RpcClient {
     if (payload && typeof payload === 'object') {
       if ('result' in payload || 'error' in payload) {
         const pending = this.pending.get(payload.id);
-        if (!pending) return;
+        if (!pending) {
+          if ('error' in payload) {
+            this.onError?.(rpcErrorFromJsonRpc(payload.error));
+          }
+          return;
+        }
 
         if ('result' in payload) {
           try {
@@ -192,6 +197,11 @@ export class RpcClient {
 
         if (pending.timeout) clearTimeout(pending.timeout);
         this.pending.delete(payload.id);
+        return;
+      }
+
+      if ('code' in payload && 'message' in payload) {
+        this.onError?.(rpcErrorFromJsonRpc(payload as any));
         return;
       }
 
