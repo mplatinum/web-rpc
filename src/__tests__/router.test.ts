@@ -121,13 +121,9 @@ test('bubbles RpcError returned by handler', async () => {
   );
 });
 
-test('propagates unknown errors and calls onError hook', async () => {
-  let captured: unknown;
+test('propagates unknown errors as RpcError', async () => {
   const router = new RpcRouter({
-    codec: new JsonRpc(),
-    onError: err => {
-      captured = err;
-    }
+    codec: new JsonRpc()
   });
 
   router.on('boom', z.void(), () => {
@@ -138,8 +134,6 @@ test('propagates unknown errors and calls onError hook', async () => {
     () => router.call('boom', {}, undefined),
     (err: unknown) => err instanceof RpcError && err.error === RpcErrors.INTERNAL_ERROR && err.message === 'kaboom'
   );
-
-  assert.ok(captured instanceof Error);
 });
 
 test('allows defining per-route error handlers', async () => {

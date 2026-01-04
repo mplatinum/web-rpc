@@ -38,7 +38,6 @@ type TransportHandler<TTransport> = TTransport extends {
 export type RpcRouterOptions<TState, TTransports extends TransportMap<TState> = TransportMap<TState>> = {
   codec?: RpcCodec;
   transport?: TTransports;
-  onError?: (err: unknown) => void;
 };
 
 export class RpcRouter<
@@ -49,7 +48,6 @@ export class RpcRouter<
   readonly transports: TTransports;
   private readonly defaultTransportKey: keyof TTransports & string;
   private readonly handlers = new Map<string, HandlerEntry<TState>>();
-  private readonly onError?: (err: unknown) => void;
 
   constructor(opts: RpcRouterOptions<TState, TTransports> = {}) {
     this.codec = opts.codec ?? new JsonRpc();
@@ -57,8 +55,6 @@ export class RpcRouter<
     const normalized = this.normalizeTransports(opts.transport as TTransports | undefined);
     this.transports = normalized.transports;
     this.defaultTransportKey = normalized.defaultKey;
-
-    this.onError = opts.onError;
   }
 
   private addHandler<TSchema extends ZodTypeAny>(
@@ -133,16 +129,8 @@ export class RpcRouter<
     params: TParams,
     err: unknown
   ): Promise<RpcError> {
-    if (this.onError && !(err instanceof RpcError)) {
-      this.onError(err);
-    }
-
     const handled = await this.runRouteErrorHandler(entry, state, params, err);
     const finalError = handled ?? err;
-
-    if (this.onError && !(finalError instanceof RpcError) && finalError !== err) {
-      this.onError(finalError);
-    }
 
     return finalError instanceof RpcError ? finalError : toRpcError(finalError);
   }

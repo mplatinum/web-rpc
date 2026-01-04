@@ -38,8 +38,7 @@ const router = createRouter({
         user: req.header('x-demo-user') ?? null
       })
     })
-  },
-  onError: err => console.error('[router]', err)
+  }
 });
 
 router.on('ping', PingMessage, (): { message: string; at: string } => ({
