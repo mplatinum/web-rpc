@@ -149,6 +149,11 @@ wsConnect.addEventListener('click', async () => {
   try {
     await wsClient.connect();
     setWsState('open');
+
+    setInterval(() => {
+      console.log("ABC")
+      socket.send('PING');
+    }, 1000)
     log('response', 'WebSocket connected');
   } catch (err) {
     setWsState('error');
