@@ -1,4 +1,1 @@
 - Make .error function on routes
-- Remove non-named newHandler function
-- Make .newHandler strongly typed (return an appropriate handler based on the name) as well as use SocketLike when name = 'ws'
-- Strongly type the params in the example server code routes

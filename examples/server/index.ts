@@ -13,7 +13,6 @@ type RpcState = {
 const PORT = Number(process.env.PORT) || 3000;
 const RPC_PATH = '/rpc';
 const CLIENT_DIR = path.join(__dirname, '..', 'client');
-const DIST_DIR = path.join(__dirname, '..', '..', 'dist');
 
 const msgpackCodec = new MsgpackRpc();
 
@@ -78,7 +77,6 @@ app.use(express.raw({ type: isMsgpack }));
 app.use(express.json());
 
 app.use('/', express.static(CLIENT_DIR));
-app.use('/dist', express.static(DIST_DIR));
 
 router.newHandler('http', app);
 
