@@ -57,5 +57,8 @@
     "@msgpack/msgpack": {
       "optional": true
     }
+  },
+  "dependencies": {
+    "zod": "^4.3.4"
   }
 }

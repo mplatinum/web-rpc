@@ -1,13 +1,15 @@
+import { type z, type ZodTypeAny } from 'zod';
 import { RpcCodec } from './codec';
 import { JsonRpc } from './codecs';
 import { WsTransport } from './ws';
 import { RpcError, RpcErrors } from './errors';
 
-type Handler<TState> = (state: TState, params: unknown) => unknown | Promise<unknown>;
+type Handler<TState, TParams> = (state: TState, params: TParams) => unknown | Promise<unknown>;
 type Predicate<TState> = (state: TState) => boolean | Promise<boolean>;
 
 type HandlerEntry<TState> = {
-  handler: Handler<TState>;
+  handler: Handler<TState, any>;
+  schema: ZodTypeAny;
   predicate?: Predicate<TState>;
 };
 
@@ -57,8 +59,8 @@ export class RpcRouter<
     this.onError = opts.onError;
   }
 
-  on(name: string, handler: Handler<TState>): this {
-    this.handlers.set(name, { handler });
+  on<TSchema extends ZodTypeAny>(name: string, schema: TSchema, handler: Handler<TState, z.infer<TSchema>>): this {
+    this.handlers.set(name, { handler, schema });
     return this;
   }
 
@@ -84,7 +86,12 @@ export class RpcRouter<
         }
       }
 
-      const result = await entry.handler(state, params);
+      const parsed = entry.schema.safeParse(params);
+      if (!parsed.success) {
+        throw new RpcError({ error: RpcErrors.INVALID_PARAMS, message: parsed.error.message });
+      }
+
+      const result = await entry.handler(state, parsed.data);
       if (result instanceof RpcError) {
         throw result;
       }
@@ -96,8 +103,13 @@ export class RpcRouter<
     }
   }
 
-  _registerProtected(name: string, handler: Handler<TState>, predicate: Predicate<TState>): void {
-    this.handlers.set(name, { handler, predicate });
+  _registerProtected<TSchema extends ZodTypeAny>(
+    name: string,
+    schema: TSchema,
+    handler: Handler<TState, z.infer<TSchema>>,
+    predicate: Predicate<TState>
+  ): void {
+    this.handlers.set(name, { handler, schema, predicate });
   }
 
   newHandler<K extends keyof TTransports & string>(
@@ -135,8 +147,8 @@ export class RpcRouterScope<TState> {
     this.predicate = predicate;
   }
 
-  on(name: string, handler: Handler<TState>): this {
-    this.router._registerProtected(name, handler, this.predicate);
+  on<TSchema extends ZodTypeAny>(name: string, schema: TSchema, handler: Handler<TState, z.infer<TSchema>>): this {
+    this.router._registerProtected(name, schema, handler, this.predicate);
     return this;
   }
 

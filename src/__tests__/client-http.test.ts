@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { z } from 'zod';
 import { JsonRpc } from '../codec';
 import { RpcError, RpcErrors } from '../errors';
 import { RpcHttpClient } from '../client/http';
@@ -31,6 +32,22 @@ test('call posts request and returns result', async () => {
   assert.equal(captured!.options.method, 'POST');
   const sent = JSON.parse(String(captured!.options.body));
   assert.equal(sent.method, 'hello');
+});
+
+test('call validates response when schema is supplied', async () => {
+  const codec = new JsonRpc();
+  const fetchImpl = async (_url: string, options: RequestInit) => {
+    const payload = JSON.parse(String(options.body));
+    return textResponse(codec.encodeResponse(payload.id, { ok: 'nope' }));
+  };
+
+  const client = new RpcHttpClient({ endpoint: 'https://api.test/rpc', fetchImpl: fetchImpl as any, codec });
+  const schema = z.object({ ok: z.boolean() });
+
+  await assert.rejects(
+    () => client.call('hello', { a: 1 }, { schema }),
+    (err: unknown) => err instanceof RpcError && err.error === RpcErrors.INVALID_PARAMS
+  );
 });
 
 test('call throws RpcError from server error payload', async () => {

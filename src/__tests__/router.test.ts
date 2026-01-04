@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { z } from 'zod';
 import { JsonRpc } from '../codec';
 import { RpcError, RpcErrors } from '../errors';
 import { RpcRouter } from '../router';
@@ -71,37 +72,51 @@ test('throws when method is not registered', async () => {
 
 test('invokes registered handler with state', async () => {
   const router = new RpcRouter<{ count: number }>({ codec: new JsonRpc() });
-  router.on('increment', state => {
+  router.on('increment', z.void(), state => {
     state.count += 1;
     return state.count;
   });
 
   const state = { count: 0 };
-  const result = await router.call('increment', state, {});
+  const result = await router.call('increment', state, undefined);
 
   assert.equal(result, 1);
   assert.equal(state.count, 1);
 });
 
-test('enforces protected predicate', async () => {
-  const router = new RpcRouter<{ user?: string }>({ codec: new JsonRpc() });
-  router.protected(state => Boolean(state.user)).on('secure', () => 'ok');
+test('validates params with provided schema', async () => {
+  const router = new RpcRouter({ codec: new JsonRpc() });
+  const Message = z.object({ value: z.number() });
+  router.on('double', Message, (_state, params) => params.value * 2);
+
+  const ok = await router.call('double', {}, { value: 3 });
+  assert.equal(ok, 6);
 
   await assert.rejects(
-    () => router.call('secure', {}, null),
+    () => router.call('double', {}, { value: 'nope' }),
+    (err: unknown) => err instanceof RpcError && err.error === RpcErrors.INVALID_PARAMS
+  );
+});
+
+test('enforces protected predicate', async () => {
+  const router = new RpcRouter<{ user?: string }>({ codec: new JsonRpc() });
+  router.protected(state => Boolean(state.user)).on('secure', z.void(), () => 'ok');
+
+  await assert.rejects(
+    () => router.call('secure', {}, undefined),
     (err: unknown) => err instanceof RpcError && err.error === RpcErrors.UNAUTHORIZED
   );
 
-  const result = await router.call('secure', { user: 'alice' }, null);
+  const result = await router.call('secure', { user: 'alice' }, undefined);
   assert.equal(result, 'ok');
 });
 
 test('bubbles RpcError returned by handler', async () => {
   const router = new RpcRouter({ codec: new JsonRpc() });
-  router.on('fails', () => new RpcError({ error: RpcErrors.INVALID_PARAMS, message: 'bad' }));
+  router.on('fails', z.void(), () => new RpcError({ error: RpcErrors.INVALID_PARAMS, message: 'bad' }));
 
   await assert.rejects(
-    () => router.call('fails', {}, null),
+    () => router.call('fails', {}, undefined),
     (err: unknown) => err instanceof RpcError && err.error === RpcErrors.INVALID_PARAMS
   );
 });
@@ -115,12 +130,12 @@ test('wraps unknown errors and calls onError hook', async () => {
     }
   });
 
-  router.on('boom', () => {
+  router.on('boom', z.void(), () => {
     throw new Error('kaboom');
   });
 
   await assert.rejects(
-    () => router.call('boom', {}, null),
+    () => router.call('boom', {}, undefined),
     (err: unknown) => err instanceof RpcError && err.error === RpcErrors.INTERNAL_ERROR
   );
 
@@ -136,7 +151,7 @@ test('uses default codec and transport when none provided', () => {
 
 test('newHandler builds transport-backed handler with router codec', async () => {
   const router = new RpcRouter();
-  router.on('ping', () => 'pong');
+  router.on('ping', z.void(), () => 'pong');
 
   const socket = new MockSocket();
   const handler = router.newHandler('ws', socket, {});

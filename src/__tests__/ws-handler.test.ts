@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { z } from 'zod';
 import { JsonRpc } from '../codec';
 import { RpcError, RpcErrors } from '../errors';
 import { RpcRouter } from '../router';
@@ -53,7 +54,13 @@ class MockSocket {
 test('dispatches incoming request and replies with result', async () => {
   const codec = new JsonRpc();
   const router = new RpcRouter({ codec });
-  router.on('echo', (_state, params) => params);
+  router.on(
+    'echo',
+    z.object({
+      value: z.number()
+    }),
+    (_state, params) => params
+  );
 
   const socket = new MockSocket();
   new WsHandler(router, socket, {});
@@ -70,7 +77,13 @@ test('dispatches incoming request and replies with result', async () => {
 test('ignores notifications by not responding', async () => {
   const codec = new JsonRpc();
   const router = new RpcRouter({ codec });
-  router.on('notify', () => 'ok');
+  router.on(
+    'notify',
+    z.object({
+      value: z.number()
+    }),
+    () => 'ok'
+  );
 
   const socket = new MockSocket();
   new WsHandler(router, socket, {});
@@ -84,7 +97,7 @@ test('ignores notifications by not responding', async () => {
 test('sends encoded RpcError when router throws', async () => {
   const codec = new JsonRpc();
   const router = new RpcRouter({ codec });
-  router.on('fail', () => {
+  router.on('fail', z.void(), () => {
     throw new RpcError({ error: RpcErrors.INVALID_REQUEST, message: 'bad' });
   });
 

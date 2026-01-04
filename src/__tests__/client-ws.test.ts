@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { z } from 'zod';
 import { RpcClient, JsonRpc } from '../client';
+import { RpcError, RpcErrors } from '../errors';
 
 type Listener = (...args: any[]) => void;
 
@@ -64,6 +66,29 @@ test('call sends request and resolves response', async () => {
 
   const result = await pending;
   assert.equal(result, 3);
+});
+
+test('call validates responses when schema is provided', async () => {
+  const socket = new MockSocket();
+  const codec = new JsonRpc();
+  const client = new RpcClient(socket as any, { codec, defaultTimeoutMs: 50 });
+
+  const connected = client.connect();
+  socket.emitOpen();
+  await connected;
+
+  const schema = z.object({ total: z.number() });
+  const pending = client.call('sum', { a: 1, b: 2 }, { schema });
+  const outbound = JSON.parse(String(socket.sent[0]));
+
+  socket.emitMessage(
+    JSON.stringify({ jsonrpc: '2.0', id: outbound.id, result: { total: 'nope' } })
+  );
+
+  await assert.rejects(
+    () => pending,
+    (err: unknown) => err instanceof RpcError && err.error === RpcErrors.INVALID_PARAMS
+  );
 });
 
 test('call rejects when send fails', async () => {

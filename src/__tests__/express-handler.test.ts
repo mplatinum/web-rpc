@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { z } from 'zod';
 import type { Request, Response } from 'express';
 import { ExpressHandler } from '../express';
 import { JsonRpc, MsgpackRpc, RpcPayload } from '../codec';
@@ -42,6 +43,8 @@ const decodeBody = (state: MockResponseState): RpcPayload => {
   assert.ok(typeof state.body === 'string', 'response body should be a string');
   return JSON.parse(state.body) as RpcPayload;
 };
+
+const NoParams = z.union([z.undefined(), z.tuple([]), z.object({}).passthrough()]);
 
 test('rejects non-POST requests', async () => {
   const handler = new ExpressHandler({
@@ -90,7 +93,7 @@ test('rejects invalid request shape', async () => {
 
 test('handles successful RPC call', async () => {
   const router = new RpcRouter<{ called: boolean }>({ codec: new JsonRpc() });
-  router.on('ping', state => {
+  router.on('ping', NoParams, state => {
     state.called = true;
     return 'pong';
   });
@@ -111,7 +114,7 @@ test('handles successful RPC call', async () => {
 
 test('returns RpcError from router', async () => {
   const router = new RpcRouter({ codec: new JsonRpc() });
-  router.on('danger', () => new RpcError({ error: RpcErrors.INVALID_PARAMS, message: 'nope' }));
+  router.on('danger', NoParams, () => new RpcError({ error: RpcErrors.INVALID_PARAMS, message: 'nope' }));
 
   const handler = new ExpressHandler({
     router,
@@ -129,7 +132,7 @@ test('returns RpcError from router', async () => {
 
 test('supports notifications when allowed', async () => {
   const router = new RpcRouter<{ notified: boolean }>({ codec: new JsonRpc() });
-  router.on('notify-me', state => {
+  router.on('notify-me', NoParams, state => {
     state.notified = true;
   });
 
@@ -204,7 +207,7 @@ test('maps RpcError thrown from createState', async () => {
 test('handles msgpack body when provided as Buffer', async () => {
   const codec = new MsgpackRpc();
   const router = new RpcRouter({ codec });
-  router.on('ping', () => 'pong');
+  router.on('ping', NoParams, () => 'pong');
 
   const handler = new ExpressHandler({
     router,
@@ -232,7 +235,7 @@ test('handles msgpack body when provided as Buffer', async () => {
 test('handles msgpack body read from raw stream', async () => {
   const codec = new MsgpackRpc();
   const router = new RpcRouter({ codec });
-  router.on('ping', () => 'pong');
+  router.on('ping', NoParams, () => 'pong');
 
   const handler = new ExpressHandler({
     router,

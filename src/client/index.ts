@@ -1,10 +1,13 @@
+import { type z, type ZodTypeAny } from 'zod';
 import { RpcId, RpcPayload, RpcRequestPayload } from '../codec';
+import { RpcError, RpcErrors } from '../errors';
 import { BrowserCodec, JsonRpc, MsgpackRpc } from './codecs';
 
 type Pending = {
-  resolve: (value: unknown) => void;
+  resolve: (value: any) => void;
   reject: (err: unknown) => void;
   timeout?: ReturnType<typeof setTimeout>;
+  schema?: ZodTypeAny;
 };
 
 type WebSocketLike = {
@@ -22,8 +25,9 @@ export type RpcClientOptions = {
   defaultTimeoutMs?: number;
 };
 
-export type CallOptions = {
+export type CallOptions<TSchema extends ZodTypeAny = ZodTypeAny> = {
   timeoutMs?: number;
+  schema?: TSchema;
 };
 
 export class RpcClient {
@@ -94,7 +98,11 @@ export class RpcClient {
     this.socket.close();
   }
 
-  call(method: string, params: unknown, opts: CallOptions = {}): Promise<unknown> {
+  call<TSchema extends ZodTypeAny>(
+    method: string,
+    params: unknown,
+    opts: CallOptions<TSchema> = {} as CallOptions<TSchema>
+  ): Promise<TSchema extends ZodTypeAny ? z.infer<TSchema> : unknown> {
     if (!this.isOpen()) {
       return Promise.reject(new Error('WebSocket is not connected'));
     }
@@ -107,13 +115,13 @@ export class RpcClient {
       return Promise.reject(err);
     }
 
-    return new Promise((resolve, reject) => {
+    return new Promise<TSchema extends ZodTypeAny ? z.infer<TSchema> : unknown>((resolve, reject) => {
       const timeout = setTimeout(() => {
         this.pending.delete(id);
         reject(new Error(`Timeout after ${opts.timeoutMs ?? this.defaultTimeoutMs}ms`));
       }, opts.timeoutMs ?? this.defaultTimeoutMs);
 
-      this.pending.set(id, { resolve, reject, timeout });
+      this.pending.set(id, { resolve, reject, timeout, schema: opts.schema as ZodTypeAny | undefined });
     });
   }
 
@@ -171,7 +179,12 @@ export class RpcClient {
         if (!pending) return;
 
         if ('result' in payload) {
-          pending.resolve(payload.result);
+          try {
+            const validated = this.validateWithSchema(pending.schema, payload.result);
+            pending.resolve(validated);
+          } catch (err) {
+            pending.reject(err);
+          }
         } else {
           pending.reject(payload.error);
         }
@@ -197,6 +210,15 @@ export class RpcClient {
 
   private setState(state: 'open' | 'closed' | 'error'): void {
     this.onStateChange?.(state);
+  }
+
+  private validateWithSchema<T>(schema: ZodTypeAny | undefined, value: T): T {
+    if (!schema) return value;
+    const parsed = schema.safeParse(value);
+    if (!parsed.success) {
+      throw new RpcError({ error: RpcErrors.INVALID_PARAMS, message: parsed.error.message });
+    }
+    return parsed.data as T;
   }
 
   private isOpen(): boolean {

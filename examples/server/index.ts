@@ -2,7 +2,8 @@ import path from 'path';
 import express from 'express';
 import type { IncomingMessage } from 'http';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { createRouter, MsgpackRpc, WsTransport, RpcError, RpcErrors, ExpressTransport } from '@mplatinum/web-rpc';
+import { z } from 'zod';
+import { createRouter, MsgpackRpc, WsTransport, ExpressTransport } from '@mplatinum/web-rpc';
 
 type RpcState = {
   source: 'http' | 'ws';
@@ -15,6 +16,18 @@ const CLIENT_DIR = path.join(__dirname, '..', 'client');
 const DIST_DIR = path.join(__dirname, '..', '..', 'dist');
 
 const msgpackCodec = new MsgpackRpc();
+
+const NoParams = z.unknown().optional();
+const PingMessage = NoParams;
+const SumMessage = z.object({
+  a: z.number(),
+  b: z.number()
+});
+const EchoMessage = z.unknown();
+const SetUserMessage = z.object({
+  name: z.string().trim().min(1)
+});
+
 const router = createRouter({
   codec: msgpackCodec,
   transport: {
@@ -30,39 +43,26 @@ const router = createRouter({
   onError: err => console.error('[router]', err)
 });
 
-router.on('ping', (): { message: string; at: string } => ({
+router.on('ping', PingMessage, (): { message: string; at: string } => ({
   message: 'pong',
   at: new Date().toISOString()
 }));
 
-router.on('sum', (_state, params: unknown) => {
-  const { a, b } = (params ?? {}) as { a?: unknown; b?: unknown };
-  const left = Number(a);
-  const right = Number(b);
-  if (!Number.isFinite(left) || !Number.isFinite(right)) {
-    return new RpcError({ error: RpcErrors.INVALID_PARAMS, message: 'Expected numbers { a, b }' });
-  }
-  return { total: left + right };
-});
+router.on('sum', SumMessage, (_state, params) => ({ total: params.a + params.b }));
 
-router.on('echo', (state, params: unknown) => ({
-  received: params ?? null,
+router.on('echo', EchoMessage, (state, params) => ({
+  received: params,
   via: state.source
 }));
 
-router.on('set-user', (state, params: unknown) => {
-  const maybeName = (params as { name?: unknown } | null | undefined)?.name;
-  const name = typeof maybeName === 'string' ? maybeName.trim() : '';
-  if (!name) {
-    return new RpcError({ error: RpcErrors.INVALID_PARAMS, message: 'Expected { name: string }' });
-  }
-  state.user = name;
-  return { user: state.user };
+router.on('set-user', SetUserMessage, (state, params) => {
+  state.user = params.name;
+  return { user: params.name };
 });
 
 router
   .protected(state => !!state.user)
-  .on('whoami', state => ({
+  .on('whoami', NoParams, state => ({
     user: state.user
   }));
 

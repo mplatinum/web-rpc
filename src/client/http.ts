@@ -1,3 +1,4 @@
+import { type z, type ZodTypeAny } from 'zod';
 import { RpcCodec, RpcPayload, RpcRequestPayload } from '../codec';
 import { RpcError, RpcErrors, rpcErrorFromJsonRpc } from '../errors';
 
@@ -9,10 +10,11 @@ export type HttpClientOptions = {
   getAuthToken?: () => string | Promise<string>;
 };
 
-export type HttpCallOptions = {
+export type HttpCallOptions<TSchema extends ZodTypeAny = ZodTypeAny> = {
   timeoutMs?: number;
   signal?: AbortSignal;
   codec?: RpcCodec;
+  schema?: TSchema;
 };
 
 export type HttpNotifyOptions = {
@@ -34,7 +36,11 @@ export class RpcHttpClient {
     this.getAuthToken = options.getAuthToken;
   }
 
-  async call(method: string, params: unknown, opts?: HttpCallOptions): Promise<unknown> {
+  async call<TSchema extends ZodTypeAny>(
+    method: string,
+    params: unknown,
+    opts: HttpCallOptions<TSchema> = {} as HttpCallOptions<TSchema>
+  ): Promise<TSchema extends ZodTypeAny ? z.infer<TSchema> : unknown> {
     const codec = opts?.codec ?? this.codec;
     const id = Date.now();
     const payload: RpcRequestPayload = { id, method, params };
@@ -67,7 +73,10 @@ export class RpcHttpClient {
       }
 
       if ('result' in decoded) {
-        return decoded.result;
+        return this.validateWithSchema(
+          opts.schema as ZodTypeAny | undefined,
+          decoded.result
+        ) as TSchema extends ZodTypeAny ? z.infer<TSchema> : unknown;
       }
 
       throw new RpcError({ error: RpcErrors.INVALID_REQUEST, message: 'Invalid RPC response' });
@@ -102,5 +111,14 @@ export class RpcHttpClient {
     } finally {
       clearTimeout(timeout);
     }
+  }
+
+  private validateWithSchema<T>(schema: ZodTypeAny | undefined, value: T): T {
+    if (!schema) return value;
+    const parsed = schema.safeParse(value);
+    if (!parsed.success) {
+      throw new RpcError({ error: RpcErrors.INVALID_PARAMS, message: parsed.error.message });
+    }
+    return parsed.data as T;
   }
 }

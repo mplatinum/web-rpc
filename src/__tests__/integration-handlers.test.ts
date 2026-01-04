@@ -4,6 +4,7 @@ import { AddressInfo } from 'node:net';
 import test from 'node:test';
 import express from 'express';
 import WebSocket, { WebSocketServer } from 'ws';
+import { z } from 'zod';
 import { RpcClient } from '../client';
 import { RpcHttpClient } from '../client/http';
 import { JsonRpc, MsgpackRpc } from '../codec';
@@ -12,10 +13,13 @@ import { RpcRouter } from '../router';
 import { ExpressHandler } from '../express';
 import { WsHandler } from '../ws';
 
+const NoParams = z.union([z.undefined(), z.tuple([]), z.object({}).passthrough()]);
+
 test('RpcHttpClient integrates with ExpressHandler', async t => {
   const codec = new JsonRpc();
   const router = new RpcRouter<{ user: string }>({ codec });
-  router.on('hello', (state, params: any) => `hello ${params.name} from ${state.user}`);
+  const HelloMessage = z.object({ name: z.string() });
+  router.on('hello', HelloMessage, (state, params) => `hello ${params.name} from ${state.user}`);
 
   const handler = new ExpressHandler({
     router,
@@ -50,7 +54,8 @@ test('RpcHttpClient integrates with ExpressHandler', async t => {
 test('RpcClient integrates with WsHandler', async t => {
   const codec = new JsonRpc();
   const router = new RpcRouter<{ calls: number }>({ codec });
-  router.on('sum', (_state, params: any) => params.a + params.b);
+  const SumMessage = z.object({ a: z.number(), b: z.number() });
+  router.on('sum', SumMessage, (_state, params) => params.a + params.b);
 
   let wss: WebSocketServer | null = null;
   try {
@@ -94,7 +99,7 @@ test('RpcClient integrates with WsHandler', async t => {
 test('Msgpack HTTP roundtrip decodes response with codec', async t => {
   const codec = new MsgpackRpc();
   const router = new RpcRouter<{ user?: string }>({ codec });
-  router.on('ping', () => 'pong');
+  router.on('ping', NoParams, () => 'pong');
 
   const handler = new ExpressHandler({
     router,
