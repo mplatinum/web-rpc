@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { z } from 'zod';
 import { JsonRpc } from '../codec';
-import { RpcError, RpcErrors } from '../errors';
+import { JsonRpcErrorCodes, RpcError, RpcErrors } from '../errors';
 import { RpcRouter } from '../router';
 import { WsHandler } from '../ws';
 
@@ -111,6 +111,24 @@ test('sends encoded RpcError when router throws', async () => {
   assert.equal(payload.id, 2);
   assert.ok('error' in payload);
   assert.equal(payload.error.code, -32600);
+});
+
+test('preserves non-RpcError messages when sending errors', async () => {
+  const codec = new JsonRpc();
+  const router = new RpcRouter({ codec });
+  router.on('fail', z.void(), () => {
+    throw new Error('boom');
+  });
+
+  const socket = new MockSocket();
+  new WsHandler(router, socket, {});
+
+  socket.emitMessage(codec.encodeRequest({ id: 3, method: 'fail' }));
+  await tick();
+
+  const payload = JSON.parse(String(socket.sent[0]));
+  assert.equal(payload.error.code, JsonRpcErrorCodes[RpcErrors.INTERNAL_ERROR]);
+  assert.equal(payload.error.message, 'boom');
 });
 
 test('closes socket on parse error when configured', async () => {

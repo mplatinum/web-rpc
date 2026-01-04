@@ -1,5 +1,5 @@
 import { RpcCodec, RpcId, RpcPayload, RpcRequestPayload } from './codec';
-import { RpcError, RpcErrors, rpcErrorFromJsonRpc } from './errors';
+import { RpcError, RpcErrors, rpcErrorFromJsonRpc, toRpcError } from './errors';
 import { RpcRouter } from './router';
 import { StatefulTransport } from './transport';
 
@@ -97,9 +97,7 @@ export class WebTransportHandler<TState> {
         }
       } catch (err) {
         if (!isNotification) {
-          const rpcErr =
-            err instanceof RpcError ? err : new RpcError({ error: RpcErrors.INTERNAL_ERROR, message: 'Internal error' });
-          await this.transport.send(this.codec.encodeError(id ?? null, rpcErr));
+          await this.transport.send(this.codec.encodeError(id ?? null, toRpcError(err)));
         }
       }
     }

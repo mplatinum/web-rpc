@@ -121,7 +121,7 @@ test('bubbles RpcError returned by handler', async () => {
   );
 });
 
-test('wraps unknown errors and calls onError hook', async () => {
+test('propagates unknown errors and calls onError hook', async () => {
   let captured: unknown;
   const router = new RpcRouter({
     codec: new JsonRpc(),
@@ -136,10 +136,51 @@ test('wraps unknown errors and calls onError hook', async () => {
 
   await assert.rejects(
     () => router.call('boom', {}, undefined),
-    (err: unknown) => err instanceof RpcError && err.error === RpcErrors.INTERNAL_ERROR
+    (err: unknown) => err instanceof RpcError && err.error === RpcErrors.INTERNAL_ERROR && err.message === 'kaboom'
   );
 
   assert.ok(captured instanceof Error);
+});
+
+test('allows defining per-route error handlers', async () => {
+  const router = new RpcRouter({ codec: new JsonRpc() });
+  const Message = z.object({ value: z.number() });
+
+  router
+    .on('danger', Message, () => {
+      throw new Error('bad things happened');
+    })
+    .error((state, params, err) => {
+      assert.deepEqual(state, { user: 'alice' });
+      assert.equal(params.value, 123);
+      assert.ok(err instanceof Error);
+      return new RpcError({ error: RpcErrors.INVALID_PARAMS, message: 'customized' });
+    });
+
+  await assert.rejects(
+    () => router.call('danger', { user: 'alice' }, { value: 123 }),
+    (err: unknown) => err instanceof RpcError && err.error === RpcErrors.INVALID_PARAMS && err.message === 'customized'
+  );
+});
+
+test('route error handler receives validation errors', async () => {
+  const router = new RpcRouter({ codec: new JsonRpc() });
+  const Message = z.object({ value: z.number() });
+  let seen: unknown;
+
+  router
+    .on('sum', Message, () => 'ok')
+    .error((_state, _params, err) => {
+      seen = err;
+      return new RpcError({ error: RpcErrors.INTERNAL_ERROR, message: 'from error handler' });
+    });
+
+  await assert.rejects(
+    () => router.call('sum', {}, { value: 'nope' }),
+    (err: unknown) => err instanceof RpcError && err.message === 'from error handler'
+  );
+
+  assert.ok(seen instanceof RpcError);
 });
 
 test('uses default codec and transport when none provided', () => {

@@ -2,15 +2,17 @@ import { type z, type ZodTypeAny } from 'zod';
 import { RpcCodec } from './codec';
 import { JsonRpc } from './codecs';
 import { WsTransport } from './ws';
-import { RpcError, RpcErrors } from './errors';
+import { RpcError, RpcErrors, toRpcError } from './errors';
 
 type Handler<TState, TParams> = (state: TState, params: TParams) => unknown | Promise<unknown>;
 type Predicate<TState> = (state: TState) => boolean | Promise<boolean>;
+type RouteErrorHandler<TState, TParams> = (state: TState, params: TParams, err: unknown) => unknown | Promise<unknown>;
 
 type HandlerEntry<TState> = {
   handler: Handler<TState, any>;
   schema: ZodTypeAny;
   predicate?: Predicate<TState>;
+  errorHandler?: RouteErrorHandler<TState, any>;
 };
 
 export interface RpcTransport<TState, TSocket = unknown, THandler = unknown> {
@@ -59,9 +61,23 @@ export class RpcRouter<
     this.onError = opts.onError;
   }
 
-  on<TSchema extends ZodTypeAny>(name: string, schema: TSchema, handler: Handler<TState, z.infer<TSchema>>): this {
-    this.handlers.set(name, { handler, schema });
-    return this;
+  private addHandler<TSchema extends ZodTypeAny>(
+    name: string,
+    schema: TSchema,
+    handler: Handler<TState, z.infer<TSchema>>,
+    predicate?: Predicate<TState>
+  ): HandlerEntry<TState> {
+    const entry: HandlerEntry<TState> = { handler, schema, predicate };
+    this.handlers.set(name, entry);
+    return entry;
+  }
+
+  on<TSchema extends ZodTypeAny>(
+    name: string,
+    schema: TSchema,
+    handler: Handler<TState, z.infer<TSchema>>
+  ): RouteBuilder<TState, z.infer<TSchema>, TTransports> {
+    return new RouteBuilder(this, this.addHandler(name, schema, handler));
   }
 
   protected(predicate: Predicate<TState>): RpcRouterScope<TState> {
@@ -78,6 +94,12 @@ export class RpcRouter<
       throw new RpcError({ error: RpcErrors.METHOD_NOT_FOUND, message: `Method not found: ${name}` });
     }
 
+    const parsed = entry.schema.safeParse(params);
+    if (!parsed.success) {
+      throw await this.handleRouteError(entry, state, params, new RpcError({ error: RpcErrors.INVALID_PARAMS, message: parsed.error.message }));
+    }
+
+    const parsedParams = parsed.data;
     try {
       if (entry.predicate) {
         const allowed = await entry.predicate(state);
@@ -86,20 +108,13 @@ export class RpcRouter<
         }
       }
 
-      const parsed = entry.schema.safeParse(params);
-      if (!parsed.success) {
-        throw new RpcError({ error: RpcErrors.INVALID_PARAMS, message: parsed.error.message });
-      }
-
-      const result = await entry.handler(state, parsed.data);
+      const result = await entry.handler(state, parsedParams);
       if (result instanceof RpcError) {
         throw result;
       }
       return result;
     } catch (err) {
-      if (err instanceof RpcError) throw err;
-      if (this.onError) this.onError(err);
-      throw new RpcError({ error: RpcErrors.INTERNAL_ERROR, message: 'Internal error' });
+      throw await this.handleRouteError(entry, state, parsedParams, err);
     }
   }
 
@@ -108,8 +123,42 @@ export class RpcRouter<
     schema: TSchema,
     handler: Handler<TState, z.infer<TSchema>>,
     predicate: Predicate<TState>
-  ): void {
-    this.handlers.set(name, { handler, schema, predicate });
+  ): RouteBuilder<TState, z.infer<TSchema>, TTransports> {
+    return new RouteBuilder(this, this.addHandler(name, schema, handler, predicate));
+  }
+
+  private async handleRouteError<TParams>(
+    entry: HandlerEntry<TState>,
+    state: TState,
+    params: TParams,
+    err: unknown
+  ): Promise<RpcError> {
+    if (this.onError && !(err instanceof RpcError)) {
+      this.onError(err);
+    }
+
+    const handled = await this.runRouteErrorHandler(entry, state, params, err);
+    const finalError = handled ?? err;
+
+    if (this.onError && !(finalError instanceof RpcError) && finalError !== err) {
+      this.onError(finalError);
+    }
+
+    return finalError instanceof RpcError ? finalError : toRpcError(finalError);
+  }
+
+  private async runRouteErrorHandler<TParams>(
+    entry: HandlerEntry<TState>,
+    state: TState,
+    params: TParams,
+    err: unknown
+  ): Promise<unknown> {
+    if (!entry.errorHandler) return err;
+    try {
+      return await entry.errorHandler(state, params, err);
+    } catch (handlerErr) {
+      return handlerErr;
+    }
   }
 
   newHandler<K extends keyof TTransports & string>(
@@ -138,6 +187,21 @@ export class RpcRouter<
   }
 }
 
+export class RouteBuilder<TState, TParams, TTransports extends TransportMap<TState>> {
+  private readonly router: RpcRouter<TState, TTransports>;
+  private readonly entry: HandlerEntry<TState>;
+
+  constructor(router: RpcRouter<TState, TTransports>, entry: HandlerEntry<TState>) {
+    this.router = router;
+    this.entry = entry;
+  }
+
+  error(handler: RouteErrorHandler<TState, TParams>): RpcRouter<TState, TTransports> {
+    this.entry.errorHandler = handler as RouteErrorHandler<TState, any>;
+    return this.router;
+  }
+}
+
 export class RpcRouterScope<TState> {
   private readonly router: RpcRouter<TState, any>;
   private readonly predicate: Predicate<TState>;
@@ -147,9 +211,12 @@ export class RpcRouterScope<TState> {
     this.predicate = predicate;
   }
 
-  on<TSchema extends ZodTypeAny>(name: string, schema: TSchema, handler: Handler<TState, z.infer<TSchema>>): this {
-    this.router._registerProtected(name, schema, handler, this.predicate);
-    return this;
+  on<TSchema extends ZodTypeAny>(
+    name: string,
+    schema: TSchema,
+    handler: Handler<TState, z.infer<TSchema>>
+  ): RouteBuilder<TState, z.infer<TSchema>, any> {
+    return this.router._registerProtected(name, schema, handler, this.predicate);
   }
 
   protected(predicate: Predicate<TState>): RpcRouterScope<TState> {

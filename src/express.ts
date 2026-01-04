@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { RpcCodec, RpcId, RpcPayload } from './codec';
 import { RpcRouter, type RpcTransport } from './router';
-import { RpcError, RpcErrors } from './errors';
+import { RpcError, RpcErrors, toRpcError } from './errors';
 import { mapErrorToHttpStatus } from './codec';
 import type { RequestHandler } from 'express';
 
@@ -88,8 +88,7 @@ export class ExpressHandler {
       const encoded = this.codec.encodeResponse(id ?? null, result);
       res.type(this.codec.contentType).status(200).send(normalizeBody(encoded));
     } catch (err) {
-      const rpcErr = err instanceof RpcError ? err : new RpcError({ error: RpcErrors.INTERNAL_ERROR, message: 'Internal error' });
-      this.sendError(res, rpcErr, id ?? null);
+      this.sendError(res, toRpcError(err), id ?? null);
     }
   };
 

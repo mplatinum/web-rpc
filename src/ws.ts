@@ -1,5 +1,5 @@
 import type { RpcCodec, RpcId, RpcPayload, RpcRequestPayload } from './codec';
-import { RpcError, RpcErrors, rpcErrorFromJsonRpc } from './errors';
+import { RpcError, RpcErrors, rpcErrorFromJsonRpc, toRpcError } from './errors';
 import type { RpcRouter, RpcTransport } from './router';
 
 export type WsHandlerOptions<TState> = {
@@ -141,8 +141,7 @@ export class WsHandler<TState> {
       const response = this.codec.encodeResponse(id ?? null, result);
       this.socket.send(response);
     } catch (err) {
-      const rpcErr =
-        err instanceof RpcError ? err : new RpcError({ error: RpcErrors.INTERNAL_ERROR, message: 'Internal error' });
+      const rpcErr = toRpcError(err);
       if (!isNotification) {
         this.sendError(id ?? null, rpcErr);
       }
