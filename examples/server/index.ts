@@ -12,8 +12,9 @@ type RpcState = {
 
 const PORT = Number(process.env.PORT) || 3000;
 const RPC_PATH = '/rpc';
-const CLIENT_DIR = path.join(__dirname, '..', 'client');
+const CLIENT_DIR = path.join(__dirname, '..', '..', 'client');
 
+console.log(CLIENT_DIR)
 const msgpackCodec = new MsgpackRpc();
 
 const NoParams = z.unknown().optional();
@@ -30,7 +31,7 @@ const SetUserMessage = z.object({
 const router = createRouter({
   codec: msgpackCodec,
   transport: {
-    ws: new WsTransport<RpcState>({ closeOnParseError: true }),
+    ws: new WsTransport<RpcState>({ errorOnParseError: true }),
     http: new ExpressTransport<RpcState>({
       createState: req => ({
         source: 'http',
@@ -73,10 +74,8 @@ const isMsgpack = (req: IncomingMessage): boolean => {
 
 app.use(express.raw({ type: isMsgpack }));
 app.use(express.json());
-
-app.use('/', express.static(CLIENT_DIR));
-
 app.post(RPC_PATH, router.newHandler('http'));
+app.use('/', express.static(CLIENT_DIR));
 
 const server = app.listen(PORT, () => {
   console.log(`[http] listening on http://localhost:${PORT}`);

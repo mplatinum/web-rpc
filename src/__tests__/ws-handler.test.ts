@@ -131,20 +131,32 @@ test('preserves non-RpcError messages when sending errors', async () => {
   assert.equal(payload.error.message, 'boom');
 });
 
-test('closes socket on parse error when configured', async () => {
+test('ignores parse errors by default', async () => {
   const codec = new JsonRpc();
   const router = new RpcRouter({ codec });
   const socket = new MockSocket();
 
-  new WsHandler(router, socket, {}, { closeOnParseError: true });
+  new WsHandler(router, socket, {});
+  socket.emitMessage(Buffer.from('not json'));
+  await tick();
+
+  assert.equal(socket.sent.length, 0);
+  assert.equal(socket.closed, undefined);
+});
+
+test('sends error on parse error when configured', async () => {
+  const codec = new JsonRpc();
+  const router = new RpcRouter({ codec });
+  const socket = new MockSocket();
+
+  new WsHandler(router, socket, {}, { sendParseErrors: true });
   socket.emitMessage(Buffer.from('not json'));
   await tick();
 
   assert.equal(socket.sent.length, 1);
   const payload = JSON.parse(String(socket.sent[0]));
   assert.ok('error' in payload);
-  assert.equal(socket.closed?.code, 1002);
-  assert.equal(socket.closed?.reason, 'Protocol error');
+  assert.equal(socket.closed, undefined);
 });
 
 test('resolves server-initiated call responses', async () => {

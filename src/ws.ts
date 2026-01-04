@@ -4,7 +4,7 @@ import type { RpcRouter, RpcTransport } from './router';
 import type { PendingServerCall, ServerCallOptions } from './transport';
 
 export type WsHandlerOptions<TState> = {
-  closeOnParseError?: boolean;
+  sendParseErrors?: boolean;
   serverCallTimeoutMs?: number;
 };
 
@@ -21,7 +21,7 @@ export class WsHandler<TState> {
   private readonly socket: SocketLike;
   private readonly state: TState;
   private readonly codec: RpcCodec;
-  private readonly closeOnParseError: boolean;
+  private readonly sendParseErrors: boolean;
   private readonly serverCallTimeoutMs: number;
   private readonly pending = new Map<RpcId, PendingServerCall>();
   private defaultHandler?: (data: unknown) => void;
@@ -32,7 +32,7 @@ export class WsHandler<TState> {
     this.socket = socket;
     this.state = initialState;
     this.codec = router.codec;
-    this.closeOnParseError = options?.closeOnParseError ?? false;
+    this.sendParseErrors = options?.sendParseErrors ?? false;
     this.serverCallTimeoutMs = options?.serverCallTimeoutMs ?? 5000;
 
     this.bindSocket();
@@ -92,10 +92,9 @@ export class WsHandler<TState> {
     try {
       payload = this.decode(data);
     } catch (err) {
-      const rpcErr = err instanceof RpcError ? err : new RpcError({ error: RpcErrors.PARSE_ERROR, message: 'Parse error' });
-      this.sendError(null, rpcErr);
-      if (this.closeOnParseError) {
-        this.socket.close(1002, 'Protocol error');
+      if (this.sendParseErrors) {
+        const rpcErr = err instanceof RpcError ? err : new RpcError({ error: RpcErrors.PARSE_ERROR, message: 'Parse error' });
+        this.sendError(null, rpcErr);
       }
       return;
     }
