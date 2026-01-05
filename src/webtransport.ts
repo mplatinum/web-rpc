@@ -60,7 +60,7 @@ export class WebTransportHandler<TState> {
   private async handleMessage(data: unknown): Promise<void> {
     let payload: RpcPayload;
     try {
-      payload = this.decode(data);
+      payload = await this.decode(data);
     } catch (err) {
       this.transport.send(this.codec.encodeError(null, err instanceof RpcError ? err : new RpcError({ error: RpcErrors.PARSE_ERROR, message: 'Parse error' })));
       return;
@@ -97,8 +97,8 @@ export class WebTransportHandler<TState> {
     }
   }
 
-  private decode(data: unknown): RpcPayload {
-    if (this.codec.decode) return this.codec.decode(data);
+  private async decode(data: unknown): Promise<RpcPayload> {
+    if (this.codec.decode) return await this.codec.decode(data);
     if (typeof data === 'string') return JSON.parse(data) as RpcPayload;
     if (typeof Buffer !== 'undefined' && Buffer.isBuffer(data)) return JSON.parse(data.toString('utf-8')) as RpcPayload;
     throw new RpcError({ error: RpcErrors.PARSE_ERROR, message: 'Unsupported payload' });

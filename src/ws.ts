@@ -49,7 +49,7 @@ export class WsHandler<TState> {
     const timeoutMs = opts?.timeoutMs ?? this.serverCallTimeoutMs;
     const payload: RpcRequestPayload = { id, method, params };
 
-    const encoded = codec.encodeRequest(payload);
+    const encoded = await codec.encodeRequest(payload);
 
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
@@ -62,17 +62,17 @@ export class WsHandler<TState> {
     });
   }
 
-  notifyClient(method: string, params: unknown, codec?: RpcCodec): void {
+  async notifyClient(method: string, params: unknown, codec?: RpcCodec): Promise<void> {
     const payload: RpcRequestPayload = { method, params };
-    this.socket.send((codec ?? this.codec).encodeRequest(payload));
+    this.socket.send(await (codec ?? this.codec).encodeRequest(payload));
   }
 
   private bindSocket(): void {
-    const onMessage = (evt: unknown) => {
+    const onMessage = async (evt: unknown) => {
       const data = typeof evt === 'object' && evt !== null && 'data' in (evt as Record<string, unknown>)
         ? (evt as Record<string, unknown>).data
         : evt;
-      this.handleMessage(data);
+      await this.handleMessage(data);
     };
     const onClose = () => this.cleanupPending(new RpcError({ error: RpcErrors.INTERNAL_ERROR, message: 'Socket closed' }));
 
@@ -87,10 +87,10 @@ export class WsHandler<TState> {
     throw new Error('Socket does not support event subscription');
   }
 
-  private handleMessage(data: unknown): void {
+  private async handleMessage(data: unknown): Promise<void> {
     let payload: RpcPayload;
     try {
-      payload = this.decode(data);
+      payload = await this.decode(data);
     } catch (err) {
       if (this.sendParseErrors) {
         const rpcErr = err instanceof RpcError ? err : new RpcError({ error: RpcErrors.PARSE_ERROR, message: 'Parse error' });
@@ -146,7 +146,7 @@ export class WsHandler<TState> {
     this.socket.send(encoded);
   }
 
-  private decode(data: unknown): RpcPayload {
+  private async decode(data: unknown): Promise<RpcPayload> {
     if (this.codec.decode) {
       return this.codec.decode(data);
     }

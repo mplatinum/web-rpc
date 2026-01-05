@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { z } from 'zod';
-import { RpcWebsocketClient, JsonRpc } from '../client';
-import { RpcError, RpcErrors } from '../errors';
+import { RpcWebsocketClient, JsonRpc } from '../client/index.js';
+import { RpcError, RpcErrors } from '../errors.js';
 
 type Listener = (...args: any[]) => void;
 

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { z } from 'zod';
-import { JsonRpc } from '../codec';
-import { RpcError, RpcErrors } from '../errors';
-import { RpcRouter } from '../router';
-import { WsHandler, WsTransport } from '../ws';
+import { JsonRpc } from '../codec.js';
+import { RpcError, RpcErrors } from '../errors.js';
+import { RpcRouter } from '../router.js';
+import { WsHandler, WsTransport } from '../ws.js';
 
 const tick = async (ms = 0) => new Promise(resolve => setTimeout(resolve, ms));
 type SocketMessageHandler = (data: unknown) => void;

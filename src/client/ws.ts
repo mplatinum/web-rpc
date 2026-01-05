@@ -181,7 +181,7 @@ export class RpcWebsocketClient {
       const normalized =
         typeof Blob !== 'undefined' && withData instanceof Blob ? await withData.arrayBuffer() : (withData as unknown);
 
-      payload = this.codec.decode(normalized);
+      payload = await this.codec.decode(normalized);
     } catch (err) {
       this.onError?.(err);
       return;

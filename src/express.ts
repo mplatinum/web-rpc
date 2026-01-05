@@ -42,7 +42,7 @@ export class ExpressHandler {
 
     let payload: RpcPayload | undefined;
     try {
-      payload = this.decodePayload(body);
+      payload = await this.decodePayload(body);
     } catch (err) {
       this.sendError(res, buildParseError((err as Error).message || 'Invalid request body'), null);
       return;
@@ -98,7 +98,7 @@ export class ExpressHandler {
     res.type(this.codec.contentType).status(status).send(normalizeBody(encoded));
   }
 
-  private decodePayload(body: unknown): RpcPayload | undefined {
+  private async decodePayload(body: unknown): Promise<RpcPayload | undefined> {
     if (!body) return undefined;
 
     if (body && typeof body === 'object') {
@@ -109,7 +109,7 @@ export class ExpressHandler {
     }
 
     if (!this.codec.decode) return undefined;
-    return this.codec.decode(body);
+    return await this.codec.decode(body);
   }
 }
 

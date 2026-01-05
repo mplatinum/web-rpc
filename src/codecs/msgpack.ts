@@ -6,8 +6,8 @@ type MsgpackModule = {
   encode: (value: unknown) => Uint8Array;
   decode: (value: unknown) => unknown;
 };
-
 let cachedMsgpack: MsgpackModule | null = null;
+let initPromise: Promise<void> | null = null;
 
 const missingMsgpackError = (err?: unknown): RpcError =>
   new RpcError({
@@ -16,40 +16,41 @@ const missingMsgpackError = (err?: unknown): RpcError =>
     data: err instanceof Error ? err.message : undefined
   });
 
-try {
-  cachedMsgpack = await import('@msgpack/msgpack') as MsgpackModule;
-} catch {
-}
-
-const loadMsgpack = (): MsgpackModule => {
+const loadMsgpack = async (): Promise<MsgpackModule> => {
   if (cachedMsgpack) return cachedMsgpack;
 
-  throw missingMsgpackError();
+  try {
+    const module = await import('@msgpack/msgpack') as MsgpackModule;
+    cachedMsgpack = module;
+    return module;
+  } catch {
+    throw missingMsgpackError();
+  }
 };
 
 export class MsgpackRpc implements RpcCodec {
   public readonly contentType = 'application/msgpack';
 
-  encodeRequest(data: RpcRequestPayload): Uint8Array {
-    const { encode } = loadMsgpack();
+  async encodeRequest(data: RpcRequestPayload): Promise<Uint8Array> {
+    const { encode } = await loadMsgpack();
     if (typeof data.id === 'undefined') {
       return encode([2, data.method, data.params ?? []]);
     }
     return encode([0, data.id ?? null, data.method, data.params ?? []]);
   }
 
-  encodeResponse(id: RpcId, data: unknown): Uint8Array {
-    const { encode } = loadMsgpack();
+  async encodeResponse(id: RpcId, data: unknown): Promise<Uint8Array> {
+    const { encode } = await loadMsgpack();
     return encode([1, id ?? null, null, data ?? null]);
   }
 
-  encodeError(id: RpcId, error: RpcError): Uint8Array {
-    const { encode } = loadMsgpack();
+  async encodeError(id: RpcId, error: RpcError): Promise<Uint8Array> {
+    const { encode } = await loadMsgpack();
     return encode([1, id ?? null, rpcErrorToJsonRpc(error), null]);
   }
 
-  decode(data: unknown): RpcPayload {
-    const { decode } = loadMsgpack();
+  async decode(data: unknown): Promise<RpcPayload> {
+    const { decode } = await loadMsgpack();
     const unwrapped = unwrapDataContainer(data);
     if (unwrapped !== data) {
       return this.decode(unwrapped);

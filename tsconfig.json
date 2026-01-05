@@ -9,6 +9,7 @@
     "moduleResolution": "Node",
     "esModuleInterop": true,
     "skipLibCheck": true,
+    "sourceMap": true,
     "lib": ["ES2019", "dom"]
   },
   "include": ["src"]

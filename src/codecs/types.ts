@@ -28,8 +28,8 @@ export type RpcPayload = RpcRequestPayload | RpcSuccessPayload | RpcErrorPayload
 
 export interface RpcCodec {
   contentType: string;
-  encodeRequest(data: RpcRequestPayload): unknown;
-  encodeResponse(id: RpcId, data: unknown): unknown;
-  encodeError(id: RpcId, error: RpcError): unknown;
-  decode?(data: unknown): RpcPayload;
+  encodeRequest(data: RpcRequestPayload): Promise<unknown>;
+  encodeResponse(id: RpcId, data: unknown): Promise<unknown>;
+  encodeError(id: RpcId, error: RpcError): Promise<unknown>;
+  decode?(data: unknown): Promise<RpcPayload>;
 }

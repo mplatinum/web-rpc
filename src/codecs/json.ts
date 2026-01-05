@@ -5,19 +5,19 @@ import { rpcErrorToJsonRpc, unwrapDataContainer, toUint8Array, utf8FromBytes } f
 export class JsonRpc implements RpcCodec {
   public readonly contentType = 'application/json';
 
-  encodeRequest(data: RpcRequestPayload): string {
+  async encodeRequest(data: RpcRequestPayload): Promise<string> {
     return JSON.stringify({ jsonrpc: '2.0', ...data });
   }
 
-  encodeResponse(id: RpcId, data: unknown): string {
+  async encodeResponse(id: RpcId, data: unknown): Promise<string> {
     return JSON.stringify({ jsonrpc: '2.0', id, result: data });
   }
 
-  encodeError(id: RpcId, error: RpcError): string {
+  async encodeError(id: RpcId, error: RpcError): Promise<string> {
     return JSON.stringify({ jsonrpc: '2.0', id, error: rpcErrorToJsonRpc(error) });
   }
 
-  decode(data: unknown): RpcPayload {
+  async decode(data: unknown): Promise<RpcPayload> {
     const unwrapped = unwrapDataContainer(data);
     if (unwrapped !== data) {
       return this.decode(unwrapped);

@@ -59,12 +59,12 @@ export class RpcHttpClient {
       const response = await this.fetchImpl(this.endpoint, {
         method: 'POST',
         headers,
-        body: this.codec.encodeRequest(payload) as BodyInit,
+        body: await this.codec.encodeRequest(payload) as BodyInit,
         signal: controller.signal
       });
 
       const raw = this.codec.contentType.includes('json') ? await response.text() : await response.arrayBuffer();
-      const decoded: RpcPayload = this.codec.decode ? this.codec.decode(raw) : (JSON.parse(raw as string) as RpcPayload);
+      const decoded: RpcPayload = this.codec.decode ? await this.codec.decode(raw) : (JSON.parse(raw as string) as RpcPayload);
 
       if ('error' in decoded) {
         throw rpcErrorFromJsonRpc(decoded.error);
@@ -103,7 +103,7 @@ export class RpcHttpClient {
       await this.fetchImpl(this.endpoint, {
         method: 'POST',
         headers,
-        body: codec.encodeRequest(payload) as BodyInit,
+        body: await codec.encodeRequest(payload) as BodyInit,
         signal: controller.signal
       });
     } finally {

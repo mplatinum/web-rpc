@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { z } from 'zod';
-import { JsonRpc } from '../codec';
-import { RpcError, RpcErrors } from '../errors';
-import { RpcHttpClient } from '../client/http';
+import { JsonRpc } from '../codec.js';
+import { RpcError, RpcErrors } from '../errors.js';
+import { RpcHttpClient } from '../client/http.js';
 
 type FetchArgs = { url: string; options: RequestInit };
 
@@ -20,7 +20,7 @@ test('call posts request and returns result', async () => {
   const fetchImpl = async (url: string, options: RequestInit) => {
     captured = { url, options };
     const payload = JSON.parse(String(options.body));
-    return textResponse(codec.encodeResponse(payload.id, { ok: true }));
+    return textResponse(await codec.encodeResponse(payload.id, { ok: true }));
   };
 
   const client = new RpcHttpClient({ endpoint: 'https://api.test/rpc', fetchImpl: fetchImpl as any, codec });
@@ -38,7 +38,7 @@ test('call validates response when schema is supplied', async () => {
   const codec = new JsonRpc();
   const fetchImpl = async (_url: string, options: RequestInit) => {
     const payload = JSON.parse(String(options.body));
-    return textResponse(codec.encodeResponse(payload.id, { ok: 'nope' }));
+    return textResponse(await codec.encodeResponse(payload.id, { ok: 'nope' }));
   };
 
   const client = new RpcHttpClient({ endpoint: 'https://api.test/rpc', fetchImpl: fetchImpl as any, codec });
@@ -54,7 +54,7 @@ test('call throws RpcError from server error payload', async () => {
   const codec = new JsonRpc();
   const fetchImpl = async (_url: string, options: RequestInit) => {
     const payload = JSON.parse(String(options.body));
-    return textResponse(codec.encodeError(payload.id, new RpcError({ error: RpcErrors.INVALID_PARAMS, message: 'bad' })));
+    return textResponse(await codec.encodeError(payload.id, new RpcError({ error: RpcErrors.INVALID_PARAMS, message: 'bad' })));
   };
 
   const client = new RpcHttpClient({ endpoint: 'http://x', fetchImpl: fetchImpl as any, codec });
@@ -87,7 +87,7 @@ test('sends authorization header when getAuthToken is provided', async () => {
   const fetchImpl = async (_url: string, options: RequestInit) => {
     capturedHeaders = options.headers;
     const payload = JSON.parse(String(options.body));
-    return textResponse(codec.encodeResponse(payload.id, { ok: true }));
+    return textResponse(await codec.encodeResponse(payload.id, { ok: true }));
   };
 
   const client = new RpcHttpClient({
@@ -111,7 +111,7 @@ test('notify posts payload without waiting for response', async () => {
   const fetchImpl = async (_url: string, options: RequestInit) => {
     notified = true;
     capturedBody = options.body;
-    return textResponse(codec.encodeResponse(null, null));
+    return textResponse(await codec.encodeResponse(null, null));
   };
 
   const client = new RpcHttpClient({ endpoint: 'http://notify', fetchImpl: fetchImpl as any, codec });

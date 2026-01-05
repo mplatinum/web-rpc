@@ -38,7 +38,7 @@
     "build:esm": "tsc -p tsconfig.esm.json",
     "build:all": "npm run build && npm run build:esm",
     "bundle:client": "rollup -c examples/react/client/rollup.client.config.mjs",
-    "test": "npm run build:all && node --test \"dist/**/*.test.js\""
+    "test": "npm run build:all && node --enable-source-maps --test \"dist/**/*.test.js\""
   },
   "devDependencies": {
     "@rollup/plugin-commonjs": "^25.0.8",

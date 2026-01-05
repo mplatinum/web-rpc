@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { z } from 'zod';
 import type { Request, Response } from 'express';
-import { ExpressHandler } from '../express';
-import { JsonRpc, MsgpackRpc, RpcPayload } from '../codec';
-import { RpcError, RpcErrors, JsonRpcErrorCodes } from '../errors';
-import { RpcRouter } from '../router';
+import { ExpressHandler } from '../express.js';
+import { JsonRpc, MsgpackRpc, RpcPayload } from '../codec.js';
+import { RpcError, RpcErrors, JsonRpcErrorCodes } from '../errors.js';
+import { RpcRouter } from '../router.js';
 
 type MockResponseState = {
   statusCode?: number;
@@ -226,7 +226,7 @@ test('handles msgpack body when provided as Buffer', async () => {
     res as Response
   );
 
-  const payload = codec.decode(state.body) as RpcPayload;
+  const payload = await codec.decode(state.body) as RpcPayload;
   assert.equal(state.statusCode, 200);
   assert.ok('result' in payload);
   assert.equal((payload as any).result, 'pong');
@@ -264,7 +264,7 @@ test('handles msgpack body read from raw stream', async () => {
   sendRaw();
   await promise;
 
-  const payload = codec.decode(state.body) as RpcPayload;
+  const payload = await codec.decode(state.body) as RpcPayload;
   assert.equal(state.statusCode, 200);
   assert.ok('result' in payload);
   assert.equal((payload as any).result, 'pong');

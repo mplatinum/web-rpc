@@ -5,13 +5,13 @@ import test from 'node:test';
 import express from 'express';
 import WebSocket, { WebSocketServer } from 'ws';
 import { z } from 'zod';
-import { RpcWebsocketClient } from '../client';
-import { RpcHttpClient } from '../client/http';
-import { JsonRpc, MsgpackRpc } from '../codec';
-import { RpcError, RpcErrors } from '../errors';
-import { RpcRouter } from '../router';
+import { RpcWebsocketClient } from '../client/index.js';
+import { RpcHttpClient } from '../client/http.js';
+import { JsonRpc, MsgpackRpc } from '../codec.js';
+import { RpcError, RpcErrors } from '../errors.js';
+import { RpcRouter } from '../router.js';
 import { ExpressHandler } from '../express';
-import { WsHandler } from '../ws';
+import { WsHandler } from '../ws.js';
 
 const NoParams = z.union([z.undefined(), z.tuple([]), z.object({}).passthrough()]);
 

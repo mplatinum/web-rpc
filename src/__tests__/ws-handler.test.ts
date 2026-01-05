@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { z } from 'zod';
-import { JsonRpc } from '../codec';
-import { JsonRpcErrorCodes, RpcError, RpcErrors } from '../errors';
-import { RpcRouter } from '../router';
-import { WsHandler } from '../ws';
+import { JsonRpc } from '../codec.js';
+import { JsonRpcErrorCodes, RpcError, RpcErrors } from '../errors.js';
+import { RpcRouter } from '../router.js';
+import { WsHandler } from '../ws.js';
 
 type MessageHandler = (data: unknown) => void;
 type CloseHandler = (code?: number, reason?: string) => void;
@@ -88,7 +88,7 @@ test('ignores notifications by not responding', async () => {
   const socket = new MockSocket();
   new WsHandler(router, socket, {});
 
-  socket.emitMessage(codec.encodeRequest({ method: 'notify', params: { value: 1 } }));
+  socket.emitMessage(await codec.encodeRequest({ method: 'notify', params: { value: 1 } }));
   await tick();
 
   assert.equal(socket.sent.length, 0);
@@ -104,7 +104,7 @@ test('sends encoded RpcError when router throws', async () => {
   const socket = new MockSocket();
   new WsHandler(router, socket, {});
 
-  socket.emitMessage(codec.encodeRequest({ id: 2, method: 'fail' }));
+  socket.emitMessage(await codec.encodeRequest({ id: 2, method: 'fail' }));
   await tick();
 
   const payload = JSON.parse(String(socket.sent[0]));
@@ -123,7 +123,7 @@ test('preserves non-RpcError messages when sending errors', async () => {
   const socket = new MockSocket();
   new WsHandler(router, socket, {});
 
-  socket.emitMessage(codec.encodeRequest({ id: 3, method: 'fail' }));
+  socket.emitMessage(await codec.encodeRequest({ id: 3, method: 'fail' }));
   await tick();
 
   const payload = JSON.parse(String(socket.sent[0]));
@@ -171,7 +171,7 @@ test('resolves server-initiated call responses', async () => {
   const requestPayload = JSON.parse(String(socket.sent[0]));
   assert.equal(requestPayload.method, 'ping');
 
-  socket.emitMessage(codec.encodeResponse(requestPayload.id, 'pong'));
+  socket.emitMessage(await codec.encodeResponse(requestPayload.id, 'pong'));
   const result = await pending;
   assert.equal(result, 'pong');
 });
@@ -186,7 +186,7 @@ test('rejects server-initiated call errors', async () => {
   const req = JSON.parse(String(socket.sent[0]));
 
   socket.emitMessage(
-    codec.encodeError(req.id, new RpcError({ error: RpcErrors.UNAUTHORIZED, message: 'nope' }))
+    await codec.encodeError(req.id, new RpcError({ error: RpcErrors.UNAUTHORIZED, message: 'nope' }))
   );
 
   await assert.rejects(
@@ -214,7 +214,7 @@ test('default handler receives unmatched responses', async () => {
   const seen: unknown[] = [];
 
   new WsHandler(router, socket, {}).withDefault(data => seen.push(data));
-  socket.emitMessage(codec.encodeResponse(999, { stray: true }));
+  socket.emitMessage(await codec.encodeResponse(999, { stray: true }));
   await tick();
 
   assert.equal(seen.length, 1);
