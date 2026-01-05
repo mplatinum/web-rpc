@@ -2,15 +2,24 @@ const path = require('path');
 
 /** @type {import('webpack').Configuration} */
 module.exports = {
-  entry: './app.js',
+  entry: './app.ts',
   target: 'web',
   output: {
     path: path.resolve(__dirname, 'dist'),
     filename: 'bundle.js',
     clean: true
   },
+  module: {
+    rules: [
+      {
+        test: /\.ts$/,
+        use: 'ts-loader',
+        exclude: /node_modules/
+      }
+    ]
+  },
   resolve: {
-    extensions: ['.js'],
+    extensions: ['.ts', '.js'],
     symlinks: false
   },
   devtool: 'source-map',
