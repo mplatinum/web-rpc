@@ -5,7 +5,7 @@ import test from 'node:test';
 import express from 'express';
 import WebSocket, { WebSocketServer } from 'ws';
 import { z } from 'zod';
-import { RpcClient } from '../client';
+import { RpcWebsocketClient } from '../client';
 import { RpcHttpClient } from '../client/http';
 import { JsonRpc, MsgpackRpc } from '../codec';
 import { RpcError, RpcErrors } from '../errors';
@@ -51,7 +51,7 @@ test('RpcHttpClient integrates with ExpressHandler', async t => {
   );
 });
 
-test('RpcClient integrates with WsHandler', async t => {
+test('RpcWsClient integrates with WsHandler', async t => {
   const codec = new JsonRpc();
   const router = new RpcRouter<{ calls: number }>({ codec });
   const SumMessage = z.object({ a: z.number(), b: z.number() });
@@ -81,7 +81,7 @@ test('RpcClient integrates with WsHandler', async t => {
   const ws = new WebSocket(`ws://127.0.0.1:${port}`);
   t.after(() => ws.close());
 
-  const client = new RpcClient(ws as any, { codec, defaultTimeoutMs: 500 });
+  const client = new RpcWebsocketClient(ws as any, { codec, defaultTimeoutMs: 500 });
   const notifications: any[] = [];
   client.onNotification = payload => notifications.push(payload);
 

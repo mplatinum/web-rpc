@@ -33,9 +33,9 @@ const router = createRouter({
   transport: {
     ws: new WsTransport<RpcState>({ sendParseErrors: true }),
     http: new ExpressTransport<RpcState>({
-      createState: req => ({
+      createState: () => ({
         source: 'http',
-        user: req.header('x-demo-user') ?? null
+        user: null
       })
     })
   }

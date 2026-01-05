@@ -1,7 +1,7 @@
-import { RpcClient, MsgpackRpc } from '@mplatinum/web-rpc/client';
+import { RpcWsClient, MsgpackRpc } from '@mplatinum/web-rpc/client';
+import { RpcHttpClient } from '@mplatinum/web-rpc/client/http';
 
 const httpEndpoint = document.getElementById('http-endpoint');
-const httpUser = document.getElementById('http-user');
 const httpMethod = document.getElementById('http-method');
 const httpParams = document.getElementById('http-params');
 const httpCallBtn = document.getElementById('http-call');
@@ -73,45 +73,26 @@ async function doHttpCall(isNotify) {
     return;
   }
 
-  const payload = {
-    method,
-    params,
-    ...(isNotify ? {} : { id: Date.now() })
-  };
+  const client = new RpcHttpClient({
+    endpoint,
+    codec: rpcCodec,
+    fetchImpl: fetch
+  });
 
-  const headers = { 'content-type': rpcCodec.contentType };
-  if (httpUser.value.trim()) headers['x-demo-user'] = httpUser.value.trim();
-
-  log('request', `HTTP ${isNotify ? 'notify' : 'call'} ${method}`, payload);
+  log('request', `HTTP ${isNotify ? 'notify' : 'call'} ${method}`, { method, params });
 
   try {
-    const encoded = rpcCodec.encodeRequest(payload);
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers,
-      body: encoded
-    });
-
-    if (res.status === 204) {
-      log('response', `HTTP ${method} -> ${res.status} (notification)`);
+    if (isNotify) {
+      await client.notify(method, params);
+      log('response', `HTTP notification sent ${method}`);
       return;
     }
 
-    const buffer = await res.arrayBuffer();
-    if (!buffer.byteLength) {
-      log('response', `HTTP ${method} -> ${res.status} (empty body)`);
-      return;
-    }
-
-    const data = rpcCodec.decode(buffer);
-    if (data && typeof data === 'object' && 'error' in data) {
-      log('error', `HTTP error ${data.error.message}`, data.error);
-    } else {
-      const result = data && typeof data === 'object' && 'result' in data ? data.result : data;
-      log('response', `HTTP result for ${method}`, result);
-    }
+    const result = await client.call(method, params);
+    log('response', `HTTP result for ${method}`, result);
   } catch (err) {
-    log('error', 'HTTP request failed', err.message || err);
+    const message = err instanceof Error ? err.message : String(err);
+    log('error', 'HTTP request failed', message);
   }
 }
 
@@ -133,7 +114,7 @@ wsConnect.addEventListener('click', async () => {
   const socket = new WebSocket(wsUrl.value.trim(), 'msgpack');
   socket.binaryType = 'arraybuffer';
 
-  wsClient = new RpcClient(socket, { codec: rpcCodec, defaultTimeoutMs: 5000 });
+  wsClient = new RpcWsClient(socket, { codec: rpcCodec, defaultTimeoutMs: 5000 });
 
   wsClient.onNotification = payload => {
     log('notify', `server -> client ${payload.method}`, payload.params ?? payload);
@@ -150,10 +131,6 @@ wsConnect.addEventListener('click', async () => {
     await wsClient.connect();
     setWsState('open');
 
-    setInterval(() => {
-      console.log("ABC")
-      socket.send('PING');
-    }, 1000)
     log('response', 'WebSocket connected');
   } catch (err) {
     setWsState('error');

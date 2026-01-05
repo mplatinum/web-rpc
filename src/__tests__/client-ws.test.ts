@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { z } from 'zod';
-import { RpcClient, JsonRpc } from '../client';
+import { RpcWebsocketClient, JsonRpc } from '../client';
 import { RpcError, RpcErrors } from '../errors';
 
 type Listener = (...args: any[]) => void;
@@ -53,7 +53,7 @@ class MockSocket {
 test('call sends request and resolves response', async () => {
   const socket = new MockSocket();
   const codec = new JsonRpc();
-  const client = new RpcClient(socket as any, { codec });
+  const client = new RpcWebsocketClient(socket as any, { codec });
 
   const connected = client.connect();
   socket.emitOpen();
@@ -71,7 +71,7 @@ test('call sends request and resolves response', async () => {
 test('call validates responses when schema is provided', async () => {
   const socket = new MockSocket();
   const codec = new JsonRpc();
-  const client = new RpcClient(socket as any, { codec, defaultTimeoutMs: 50 });
+  const client = new RpcWebsocketClient(socket as any, { codec, defaultTimeoutMs: 50 });
 
   const connected = client.connect();
   socket.emitOpen();
@@ -94,7 +94,7 @@ test('call validates responses when schema is provided', async () => {
 test('call rejects when send fails', async () => {
   const socket = new MockSocket();
   socket.throwOnSend = true;
-  const client = new RpcClient(socket as any, { codec: new JsonRpc() });
+  const client = new RpcWebsocketClient(socket as any, { codec: new JsonRpc() });
 
   const connected = client.connect();
   socket.emitOpen();
@@ -104,7 +104,7 @@ test('call rejects when send fails', async () => {
 
 test('call times out if no response', async () => {
   const socket = new MockSocket();
-  const client = new RpcClient(socket as any, { codec: new JsonRpc(), defaultTimeoutMs: 5 });
+  const client = new RpcWebsocketClient(socket as any, { codec: new JsonRpc(), defaultTimeoutMs: 5 });
 
   const connected = client.connect();
   socket.emitOpen();
@@ -114,7 +114,7 @@ test('call times out if no response', async () => {
 
 test('notify sends payload', async () => {
   const socket = new MockSocket();
-  const client = new RpcClient(socket as any, { codec: new JsonRpc() });
+  const client = new RpcWebsocketClient(socket as any, { codec: new JsonRpc() });
 
   const connected = client.connect();
   socket.emitOpen();
@@ -129,7 +129,7 @@ test('notify sends payload', async () => {
 test('invokes onNotification for incoming notification', async () => {
   const socket = new MockSocket();
   const codec = new JsonRpc();
-  const client = new RpcClient(socket as any, { codec });
+  const client = new RpcWebsocketClient(socket as any, { codec });
 
   const connected = client.connect();
   socket.emitOpen();
@@ -149,7 +149,7 @@ test('invokes onNotification for incoming notification', async () => {
 test('rejects pending call when socket closes', async () => {
   const socket = new MockSocket();
   const codec = new JsonRpc();
-  const client = new RpcClient(socket as any, { codec, defaultTimeoutMs: 50 });
+  const client = new RpcWebsocketClient(socket as any, { codec, defaultTimeoutMs: 50 });
 
   const connected = client.connect();
   socket.emitOpen();
@@ -164,7 +164,7 @@ test('rejects pending call when socket closes', async () => {
 test('forwards unsolicited errors to onError', async () => {
   const socket = new MockSocket();
   const codec = new JsonRpc();
-  const client = new RpcClient(socket as any, { codec });
+  const client = new RpcWebsocketClient(socket as any, { codec });
 
   const connected = client.connect();
   socket.emitOpen();
@@ -191,7 +191,7 @@ test('forwards unsolicited errors to onError', async () => {
 test('forwards bare code/message errors to onError', async () => {
   const socket = new MockSocket();
   const codec = new JsonRpc();
-  const client = new RpcClient(socket as any, { codec });
+  const client = new RpcWebsocketClient(socket as any, { codec });
 
   const connected = client.connect();
   socket.emitOpen();
@@ -242,7 +242,7 @@ test('binds to sockets that only support .on', async () => {
   }
 
   const socket = new OnOnlySocket();
-  const client = new RpcClient(socket as any, { codec: new JsonRpc() });
+  const client = new RpcWebsocketClient(socket as any, { codec: new JsonRpc() });
 
   socket.readyState = 1;
   socket.emit('open');
