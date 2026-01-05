@@ -193,7 +193,7 @@ test('newHandler builds transport-backed handler with router codec', async () =>
 
   assert.ok(handler instanceof WsHandler);
 
-  socket.emitMessage(router.codec.encodeRequest({ id: 1, method: 'ping' }));
+  socket.emitMessage(await router.codec.encodeRequest({ id: 1, method: 'ping' }));
   await tick();
 
   const payload = JSON.parse(String(socket.sent[0]));

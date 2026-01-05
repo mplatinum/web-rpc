@@ -131,18 +131,18 @@ export class WsHandler<TState> {
     try {
       const result = await this.router.call(method, this.state, params);
       if (isNotification) return;
-      const response = this.codec.encodeResponse(id ?? null, result);
+      const response = await this.codec.encodeResponse(id ?? null, result);
       this.socket.send(response);
     } catch (err) {
       const rpcErr = toRpcError(err);
       if (!isNotification) {
-        this.sendError(id ?? null, rpcErr);
+        await this.sendError(id ?? null, rpcErr);
       }
     }
   }
 
-  private sendError(id: RpcId, error: RpcError): void {
-    const encoded = this.codec.encodeError(id, error);
+  private async sendError(id: RpcId, error: RpcError): Promise<void> {
+    const encoded = await this.codec.encodeError(id, error);
     this.socket.send(encoded);
   }
 

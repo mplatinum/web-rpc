@@ -100,7 +100,7 @@ export class RpcWebsocketClient {
     this.socket.close();
   }
 
-  call<TSchema extends ZodType>(
+  async call<TSchema extends ZodType>(
     method: string,
     params: unknown,
     opts: CallOptions<TSchema> = {} as CallOptions<TSchema>
@@ -112,7 +112,7 @@ export class RpcWebsocketClient {
     const id = this.nextId++;
     const payload: RpcRequestPayload = { id, method, params };
     try {
-      this.send(payload);
+      await this.send(payload);
     } catch (err) {
       return Promise.reject(err);
     }
@@ -127,9 +127,9 @@ export class RpcWebsocketClient {
     });
   }
 
-  notify(method: string, params: unknown): void {
+  notify(method: string, params: unknown): Promise<void> {
     if (!this.isOpen()) throw new Error('WebSocket is not connected');
-    this.send({ method, params });
+    return this.send({ method, params });
   }
 
   private bindSocket(): void {
@@ -167,11 +167,12 @@ export class RpcWebsocketClient {
     throw new Error('Socket does not support event subscription');
   }
 
-  private send(payload: RpcRequestPayload): void {
+  private async send(payload: RpcRequestPayload): Promise<void> {
     if (!this.isOpen()) {
       throw new Error('WebSocket is not connected');
     }
-    this.socket.send(this.codec.encodeRequest(payload));
+    const encoded = await this.codec.encodeRequest(payload);
+    this.socket.send(encoded);
   }
 
   private async handleMessage(raw: unknown): Promise<void> {

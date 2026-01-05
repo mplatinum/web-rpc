@@ -65,7 +65,7 @@ test('dispatches incoming request and replies with result', async () => {
   const socket = new MockSocket();
   new WsHandler(router, socket, {});
 
-  socket.emitMessage(codec.encodeRequest({ id: 1, method: 'echo', params: { value: 1 } }));
+  socket.emitMessage(await codec.encodeRequest({ id: 1, method: 'echo', params: { value: 1 } }));
   await tick();
 
   assert.equal(socket.sent.length, 1);
@@ -166,6 +166,7 @@ test('resolves server-initiated call responses', async () => {
 
   const handler = new WsHandler(router, socket, {});
   const pending = handler.callClient('ping', { foo: 'bar' });
+  await tick();
 
   assert.equal(socket.sent.length, 1);
   const requestPayload = JSON.parse(String(socket.sent[0]));
@@ -183,6 +184,7 @@ test('rejects server-initiated call errors', async () => {
   const handler = new WsHandler(router, socket, {});
 
   const pending = handler.callClient('ping', {});
+  await tick();
   const req = JSON.parse(String(socket.sent[0]));
 
   socket.emitMessage(
@@ -227,6 +229,7 @@ test('rejects pending calls when socket closes', async () => {
   const handler = new WsHandler(router, socket, {});
 
   const pending = handler.callClient('ping', {});
+  await tick();
   socket.emitClose();
 
   await assert.rejects(

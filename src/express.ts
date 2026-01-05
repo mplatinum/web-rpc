@@ -34,7 +34,8 @@ export class ExpressHandler {
   handler = async (req: Request, res: Response): Promise<void> => {
     if (req.method !== 'POST') {
       const err = new RpcError({ error: RpcErrors.METHOD_NOT_FOUND, message: 'Method not allowed' });
-      res.status(mapErrorToHttpStatus(err)).type(this.codec.contentType).send(this.codec.encodeError(null, err));
+      const encoded = await this.codec.encodeError(null, err);
+      res.status(mapErrorToHttpStatus(err)).type(this.codec.contentType).send(encoded);
       return;
     }
 
@@ -44,25 +45,25 @@ export class ExpressHandler {
     try {
       payload = await this.decodePayload(body);
     } catch (err) {
-      this.sendError(res, buildParseError((err as Error).message || 'Invalid request body'), null);
+      await this.sendError(res, buildParseError((err as Error).message || 'Invalid request body'), null);
       return;
     }
 
     if (!payload) {
-      this.sendError(res, buildParseError('Body is required'), null);
+      await this.sendError(res, buildParseError('Body is required'), null);
       return;
     }
 
     const { id, method, params } = payload as Record<string, unknown>;
 
     if (!isValidId(id) || typeof method !== 'string') {
-      this.sendError(res, new RpcError({ error: RpcErrors.INVALID_REQUEST, message: 'Invalid request' }), null);
+      await this.sendError(res, new RpcError({ error: RpcErrors.INVALID_REQUEST, message: 'Invalid request' }), null);
       return;
     }
 
     const isNotification = typeof id === 'undefined';
     if (isNotification && !this.allowNotifications) {
-      this.sendError(res, new RpcError({ error: RpcErrors.INVALID_REQUEST, message: 'Notifications disabled' }), null);
+      await this.sendError(res, new RpcError({ error: RpcErrors.INVALID_REQUEST, message: 'Notifications disabled' }), null);
       return;
     }
 
@@ -74,7 +75,7 @@ export class ExpressHandler {
         err instanceof RpcError
           ? err
           : new RpcError({ error: RpcErrors.INTERNAL_ERROR, message: 'Failed to create state' });
-      this.sendError(res, wrapped, id ?? null);
+      await this.sendError(res, wrapped, id ?? null);
       return;
     }
 
@@ -85,16 +86,16 @@ export class ExpressHandler {
         return;
       }
 
-      const encoded = this.codec.encodeResponse(id ?? null, result);
+      const encoded = await this.codec.encodeResponse(id ?? null, result);
       res.type(this.codec.contentType).status(200).send(normalizeBody(encoded));
     } catch (err) {
-      this.sendError(res, toRpcError(err), id ?? null);
+      await this.sendError(res, toRpcError(err), id ?? null);
     }
   };
 
-  private sendError(res: Response, error: RpcError, id: RpcId): void {
+  private async sendError(res: Response, error: RpcError, id: RpcId): Promise<void> {
     const status = mapErrorToHttpStatus(error);
-    const encoded = this.codec.encodeError(id, error);
+    const encoded = await this.codec.encodeError(id, error);
     res.type(this.codec.contentType).status(status).send(normalizeBody(encoded));
   }
 

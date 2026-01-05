@@ -243,7 +243,6 @@ test('handles msgpack body read from raw stream', async () => {
   });
 
   const { res, state } = createMockResponse();
-  const body = codec.encodeRequest({ id: 1, method: 'ping' });
 
   const listeners: Record<string, Array<(...args: any[]) => void>> = {};
   const req = {
@@ -255,13 +254,14 @@ test('handles msgpack body read from raw stream', async () => {
     }
   } as unknown as Request;
 
-  const sendRaw = () => {
+  const sendRaw = async () => {
+    const body = await codec.encodeRequest({ id: 1, method: 'ping' });
     (listeners['data'] ?? []).forEach(fn => fn(body));
     (listeners['end'] ?? []).forEach(fn => fn());
   };
 
   const promise = handler.handler(req, res as Response);
-  sendRaw();
+  await sendRaw();
   await promise;
 
   const payload = await codec.decode(state.body) as RpcPayload;

@@ -60,6 +60,7 @@ test('call sends request and resolves response', async () => {
   await connected;
 
   const pending = client.call('sum', { a: 1, b: 2 });
+  await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(socket.sent.length, 1);
   const outbound = JSON.parse(String(socket.sent[0]));
   socket.emitMessage(JSON.stringify({ jsonrpc: '2.0', id: outbound.id, result: 3 }));
@@ -79,6 +80,7 @@ test('call validates responses when schema is provided', async () => {
 
   const schema = z.object({ total: z.number() });
   const pending = client.call('sum', { a: 1, b: 2 }, { schema });
+  await new Promise(resolve => setTimeout(resolve, 0));
   const outbound = JSON.parse(String(socket.sent[0]));
 
   socket.emitMessage(
@@ -119,7 +121,7 @@ test('notify sends payload', async () => {
   const connected = client.connect();
   socket.emitOpen();
   await connected;
-  client.notify('ping', { value: 1 });
+  await client.notify('ping', { value: 1 });
   assert.equal(socket.sent.length, 1);
   const payload = JSON.parse(String(socket.sent[0]));
   assert.equal(payload.method, 'ping');
@@ -156,6 +158,7 @@ test('rejects pending call when socket closes', async () => {
   await connected;
 
   const pending = client.call('will-close', {});
+  await new Promise(resolve => setTimeout(resolve, 0));
   socket.close();
 
   await assert.rejects(() => pending, /Socket closed/);
@@ -248,6 +251,7 @@ test('binds to sockets that only support .on', async () => {
   socket.emit('open');
 
   const pending = client.call('echo', {});
+  await new Promise(resolve => setTimeout(resolve, 0));
   const outbound = JSON.parse(String(socket.sent[0]));
 
   socket.emit('message', JSON.stringify({ jsonrpc: '2.0', id: outbound.id, result: 'ok' }));

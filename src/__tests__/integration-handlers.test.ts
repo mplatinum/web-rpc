@@ -10,7 +10,7 @@ import { RpcHttpClient } from '../client/http.js';
 import { JsonRpc, MsgpackRpc } from '../codec.js';
 import { RpcError, RpcErrors } from '../errors.js';
 import { RpcRouter } from '../router.js';
-import { ExpressHandler } from '../express';
+import { ExpressHandler } from '../express.js';
 import { WsHandler } from '../ws.js';
 
 const NoParams = z.union([z.undefined(), z.tuple([]), z.object({}).passthrough()]);
@@ -74,7 +74,7 @@ test('RpcWsClient integrates with WsHandler', async t => {
 
   wss.on('connection', socket => {
     const handler = new WsHandler(router, socket as any, { calls: 0 });
-    handler.notifyClient('welcome', { ok: true });
+    void handler.notifyClient('welcome', { ok: true });
   });
 
   const { port } = wss.address() as AddressInfo;
@@ -125,7 +125,7 @@ test('Msgpack HTTP roundtrip decodes response with codec', async t => {
   t.after(() => server.close());
   const { port } = server.address() as AddressInfo;
 
-  const payload = codec.encodeRequest({ id: 1, method: 'ping' });
+  const payload = await codec.encodeRequest({ id: 1, method: 'ping' });
   const res = await fetch(`http://127.0.0.1:${port}/rpc`, {
     method: 'POST',
     headers: { 'content-type': 'application/msgpack; charset=utf-8' },
@@ -133,7 +133,7 @@ test('Msgpack HTTP roundtrip decodes response with codec', async t => {
   });
 
   const buf = new Uint8Array(await res.arrayBuffer());
-  const decoded = codec.decode(buf);
+  const decoded = await codec.decode(buf);
   assert.ok('result' in decoded);
   assert.equal((decoded as any).result, 'pong');
 });
