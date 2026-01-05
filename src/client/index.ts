@@ -17,6 +17,7 @@ type WebSocketLike = {
   send(data: unknown): void;
   close(code?: number, reason?: string): void;
   addEventListener(event: 'open' | 'close' | 'error' | 'message', listener: (...args: any[]) => void): void;
+  on?(event: 'open' | 'close' | 'error' | 'message', listener: (...args: any[]) => void): void;
   removeEventListener?: (event: 'open' | 'close' | 'error' | 'message', listener: (...args: any[]) => void) => void;
 };
 
@@ -149,9 +150,21 @@ export class RpcClient {
       this.onError?.(err);
     };
 
-    this.socket.addEventListener('message', onMessage);
-    this.socket.addEventListener('close', onClose);
-    this.socket.addEventListener('error', onError);
+    if (typeof this.socket.addEventListener === 'function') {
+      this.socket.addEventListener('message', onMessage);
+      this.socket.addEventListener('close', onClose);
+      this.socket.addEventListener('error', onError);
+      return;
+    }
+
+    if (typeof this.socket.on === 'function') {
+      this.socket.on('message', onMessage);
+      this.socket.on('close', onClose);
+      this.socket.on('error', onError);
+      return;
+    }
+
+    throw new Error('Socket does not support event subscription');
   }
 
   private send(payload: RpcRequestPayload): void {

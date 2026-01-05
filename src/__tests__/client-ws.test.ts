@@ -216,3 +216,41 @@ test('forwards bare code/message errors to onError', async () => {
   assert.ok(received);
   assert.equal(received?.error, RpcErrors.PARSE_ERROR);
 });
+
+test('binds to sockets that only support .on', async () => {
+  class OnOnlySocket {
+    public listeners: Record<string, Listener[]> = { open: [], close: [], error: [], message: [] };
+    public sent: unknown[] = [];
+    readyState = 0;
+
+    on(event: 'open' | 'close' | 'error' | 'message', listener: Listener): void {
+      this.listeners[event].push(listener);
+    }
+
+    send(data: unknown): void {
+      this.sent.push(data);
+    }
+
+    close(): void {
+      this.readyState = 3;
+      this.listeners.close.forEach(fn => fn());
+    }
+
+    emit(event: 'open' | 'message', payload?: any): void {
+      this.listeners[event].forEach(fn => fn(payload));
+    }
+  }
+
+  const socket = new OnOnlySocket();
+  const client = new RpcClient(socket as any, { codec: new JsonRpc() });
+
+  socket.readyState = 1;
+  socket.emit('open');
+
+  const pending = client.call('echo', {});
+  const outbound = JSON.parse(String(socket.sent[0]));
+
+  socket.emit('message', JSON.stringify({ jsonrpc: '2.0', id: outbound.id, result: 'ok' }));
+  const result = await pending;
+  assert.equal(result, 'ok');
+});

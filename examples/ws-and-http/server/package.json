@@ -8,7 +8,7 @@
     "start": "npm run build && node dist/index.js"
   },
   "dependencies": {
-    "@mplatinum/web-rpc": "file:../..",
+    "@mplatinum/web-rpc": "file:../../../",
     "express": "^4.18.0",
     "ws": "^8.0.0"
   },
