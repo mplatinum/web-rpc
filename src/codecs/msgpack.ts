@@ -5,12 +5,22 @@ import { rpcErrorToJsonRpc, unwrapDataContainer, toUint8Array } from './utils';
 type MsgpackModule = typeof import('@msgpack/msgpack');
 
 let cachedMsgpack: MsgpackModule | undefined;
+let loadingMsgpack: Promise<MsgpackModule | undefined> | undefined;
 
 const loadMsgpack = (): MsgpackModule => {
   if (cachedMsgpack) return cachedMsgpack;
-  try {
-    cachedMsgpack = require('@msgpack/msgpack') as MsgpackModule;
+
+  // Allow host apps to provide a global msgpack implementation to avoid hard dependency.
+  const globalMsgpack = (globalThis as any)?.msgpack ?? (globalThis as any)?.MessagePack;
+  if (typeof globalMsgpack?.encode === 'function' && typeof globalMsgpack?.decode === 'function') {
+    cachedMsgpack = globalMsgpack as MsgpackModule;
     return cachedMsgpack;
+  }
+
+  try {
+    const required = (typeof require !== 'undefined' && require('@msgpack/msgpack')) as MsgpackModule;
+    cachedMsgpack = required;
+    return required;
   } catch (err) {
     throw new RpcError({
       error: RpcErrors.INTERNAL_ERROR,

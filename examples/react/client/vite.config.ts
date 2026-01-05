@@ -9,7 +9,6 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '@mplatinum/web-rpc/client/browser': path.resolve(rootDir, 'dist/client.browser.js'),
       '@mplatinum/web-rpc/client/http': path.resolve(rootDir, 'dist/esm/client/http.js'),
       '@mplatinum/web-rpc/client/ws': path.resolve(rootDir, 'dist/esm/client/ws.js'),
       '@mplatinum/web-rpc/client': path.resolve(rootDir, 'dist/esm/client/index.js'),

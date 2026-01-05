@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { MsgpackRpc } from '@mplatinum/web-rpc/client/browser';
+import { MsgpackRpc } from '@mplatinum/web-rpc/client';
 import { useRpcHttp, useRpcWebSocket } from '@mplatinum/react-web-rpc';
 import { RequestSchemas, type RpcMethod } from './rpcSchemas';
 
