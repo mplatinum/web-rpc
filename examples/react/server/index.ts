@@ -6,9 +6,6 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { createRouter, MsgpackRpc, WsTransport, ExpressTransport, RpcError, RpcErrors } from '@mplatinum/web-rpc';
 import { NoParams, PingMessage, SumMessage, EchoMessage, SetUserMessage } from './types.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
 type RpcState = {
   source: 'http' | 'ws';
   user: string | null;
@@ -16,9 +13,7 @@ type RpcState = {
 
 const PORT = Number(process.env.PORT) || 3000;
 const RPC_PATH = '/rpc';
-const CLIENT_DIR = path.join(__dirname, '..', '..', 'client');
 
-console.log(CLIENT_DIR)
 const msgpackCodec = new MsgpackRpc();
 
 const router = createRouter({
@@ -68,7 +63,6 @@ const isMsgpack = (req: IncomingMessage): boolean => {
 app.use(express.raw({ type: isMsgpack }));
 app.use(express.json());
 app.post(RPC_PATH, router.newHandler('http'));
-app.use('/', express.static(CLIENT_DIR));
 
 const server = app.listen(PORT, () => {
   console.log(`[http] listening on http://localhost:${PORT}`);
