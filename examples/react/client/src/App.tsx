@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { MsgpackRpc } from '@mplatinum/web-rpc/client';
 import { useRpcHttp, useRpcWebSocket } from '@mplatinum/react-web-rpc';
 import { RequestSchemas, type RpcMethod } from './rpcSchemas';
+import { RpcError } from '../../../../dist';
 
 type HistoryEntry = {
   type: 'http' | 'ws' | 'notify';
@@ -77,9 +78,12 @@ function App() {
 
       const result = await http.call(method, params);
       appendHistory({ type: 'http', method, payload: result });
-    } catch (err) {      console.log(err);
-
-      alert(err instanceof Error ? err.message : String(err));
+    } catch (err) {
+      if(err instanceof Error || err instanceof RpcError) {
+        alert(err.message);
+      }
+      console.log(typeof err);
+      console.error(err);
     }
   };
 
@@ -102,8 +106,11 @@ function App() {
       const result = await ws.call(method, params);
       appendHistory({ type: 'ws', method, payload: result });
     } catch (err) {
-      console.log(err);
-      alert(err instanceof Error ? err.message : String(err));
+      if(err instanceof Error || err instanceof RpcError) {
+        alert(err.message);
+      }
+      console.log(typeof err);
+      console.error(err);
     }
   };
 

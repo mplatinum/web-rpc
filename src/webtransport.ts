@@ -3,6 +3,7 @@ import { RpcError, RpcErrors, rpcErrorFromJsonRpc, toRpcError } from './errors.j
 import { RpcRouter } from './router.js';
 import type { PendingServerCall, ServerCallOptions, StatefulTransport } from './transport.js';
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export type WebTransportHandlerOptions<TState> = {
   codec?: RpcCodec;
   serverCallTimeoutMs?: number;

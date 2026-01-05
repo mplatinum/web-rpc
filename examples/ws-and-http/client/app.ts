@@ -1,6 +1,6 @@
 import { RpcWebsocketClient, MsgpackRpc } from '@mplatinum/web-rpc/client';
 import { RpcHttpClient } from '@mplatinum/web-rpc/client/http';
-import type { RpcPayload, RpcRequestPayload } from '@mplatinum/web-rpc';
+import type { RpcPayload } from '@mplatinum/web-rpc';
 import { RequestSchemas, type RpcParams } from '../server/types';
 
 type RpcMethod = keyof RpcParams;

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { type z, type ZodType } from 'zod';
 import { RpcId, RpcPayload, RpcRequestPayload } from '../codec.js';
 import { RpcError, RpcErrors, rpcErrorFromJsonRpc } from '../errors.js';
@@ -206,7 +207,7 @@ export class RpcWebsocketClient {
             pending.reject(err);
           }
         } else {
-          pending.reject(payload.error);
+          pending.reject(rpcErrorFromJsonRpc(payload.error));
         }
 
         if (pending.timeout) clearTimeout(pending.timeout);

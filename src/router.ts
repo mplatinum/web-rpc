@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { type z, type ZodType } from 'zod';
 import { RpcCodec } from './codec.js';
 import { JsonRpc } from './codecs/index.js';

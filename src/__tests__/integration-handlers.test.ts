@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { AddressInfo } from 'node:net';
@@ -138,6 +139,7 @@ test('Msgpack HTTP roundtrip decodes response with codec', async t => {
   assert.equal((decoded as any).result, 'pong');
 });
 
+// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
 const waitForListen = async (emitter: { once: Function }, t: any): Promise<boolean> => {
   try {
     await Promise.race([

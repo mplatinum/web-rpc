@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Request, Response } from 'express';
 import { RpcCodec, RpcId, RpcPayload } from './codec.js';
 import { RpcRouter, type RpcTransport } from './router.js';

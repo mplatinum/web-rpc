@@ -3,6 +3,7 @@ import { RpcError, RpcErrors, rpcErrorFromJsonRpc, toRpcError } from './errors.j
 import type { RpcRouter, RpcTransport } from './router.js';
 import type { PendingServerCall, ServerCallOptions } from './transport.js';
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export type WsHandlerOptions<TState> = {
   sendParseErrors?: boolean;
   serverCallTimeoutMs?: number;
@@ -184,6 +185,7 @@ export class WsTransport<TState> implements RpcTransport<TState, [SocketLike, TS
     this.handlerOptions = options;
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   newHandler(router: RpcRouter<TState, any>, socket: SocketLike, state: TState): WsHandler<TState> {
     return new WsHandler(router, socket, state, { ...this.handlerOptions });
   }

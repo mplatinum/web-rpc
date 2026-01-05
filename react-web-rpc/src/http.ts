@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { JsonRpc, type RpcCodec } from '@mplatinum/web-rpc';
+import { JsonRpc, RpcError, type RpcCodec } from '@mplatinum/web-rpc';
 import { RpcHttpClient, type HttpCallOptions, type HttpNotifyOptions } from '@mplatinum/web-rpc/client/http';
 import { type z, type ZodType } from 'zod';
 
@@ -13,7 +13,7 @@ export type UseRpcHttpOptions = {
 
 export type RpcHttpState<TResult = unknown> = {
   lastResult?: TResult;
-  lastError?: unknown;
+  lastError?: Error | RpcError;
   lastRequest?: {
     method: string;
     params: unknown;
@@ -77,7 +77,7 @@ export const useRpcHttp = (options: UseRpcHttpOptions) => {
         setSafeState(() => ({
           loading: false,
           lastResult: undefined,
-          lastError: err,
+          lastError: err as Error,
           lastRequest: { method, params }
         }));
         throw err;

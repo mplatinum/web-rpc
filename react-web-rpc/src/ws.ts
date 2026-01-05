@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { JsonRpc, type RpcPayload } from '@mplatinum/web-rpc';
+import { JsonRpc, RpcError, type RpcPayload } from '@mplatinum/web-rpc';
 import { RpcWebsocketClient, type BrowserCodec, type CallOptions } from '@mplatinum/web-rpc/client';
 import { type z, type ZodType } from 'zod';
 
@@ -22,14 +22,10 @@ export type RpcNotification = {
 
 export type RpcWebSocketState = {
   status: WsStatus;
-  lastError?: unknown;
+  lastError?: Error | RpcError;
   notifications: RpcNotification[];
 };
 
-const defaultState: RpcWebSocketState = {
-  status: 'idle',
-  notifications: []
-};
 const createDefaultState = (): RpcWebSocketState => ({
   status: 'idle',
   notifications: []
@@ -95,7 +91,7 @@ export const useRpcWebSocket = (options: UseRpcWebSocketOptions) => {
     const client = new RpcWebsocketClient(socket, { codec, defaultTimeoutMs });
 
     client.onNotification = handleNotification;
-    client.onError = err => setSafeState(prev => ({ ...prev, lastError: err }));
+    client.onError = err => setSafeState(prev => ({ ...prev, lastError: err as Error }));
     client.onStateChange = nextState => {
       setSafeState(prev => ({ ...prev, status: nextState }));
       if (nextState === 'closed' || nextState === 'error') {
@@ -111,7 +107,7 @@ export const useRpcWebSocket = (options: UseRpcWebSocketOptions) => {
       return client;
     } catch (err) {
       socket.close();
-      setSafeState(prev => ({ ...prev, status: 'error', lastError: err }));
+      setSafeState(prev => ({ ...prev, status: 'error', lastError: err as Error }));
       throw err;
     }
   }, [codec, defaultTimeoutMs, handleNotification, protocols, setSafeState, url]);

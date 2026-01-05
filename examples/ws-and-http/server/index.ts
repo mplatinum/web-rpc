@@ -3,7 +3,7 @@ import { fileURLToPath } from 'url';
 import express from 'express';
 import type { IncomingMessage } from 'http';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { createRouter, MsgpackRpc, WsTransport, ExpressTransport, RpcError, RpcErrors } from '@mplatinum/web-rpc';
+import { createRouter, MsgpackRpc, WsTransport, ExpressTransport } from '@mplatinum/web-rpc';
 import { NoParams, PingMessage, SumMessage, EchoMessage, SetUserMessage } from './types.js';
 
 const __filename = fileURLToPath(import.meta.url);
