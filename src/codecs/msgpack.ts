@@ -7,7 +7,6 @@ type MsgpackModule = {
   decode: (value: unknown) => unknown;
 };
 let cachedMsgpack: MsgpackModule | null = null;
-let initPromise: Promise<void> | null = null;
 
 const missingMsgpackError = (err?: unknown): RpcError =>
   new RpcError({
