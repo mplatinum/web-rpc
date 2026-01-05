@@ -1,0 +1,27 @@
+{
+  "name": "@mplatinum/react-web-rpc",
+  "version": "0.1.0",
+  "description": "React hooks for @mplatinum/web-rpc HTTP and WebSocket clients.",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "require": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "peerDependencies": {
+    "@mplatinum/web-rpc": ">=0.1.0",
+    "react": ">=18"
+  },
+  "devDependencies": {
+    "@mplatinum/web-rpc": "file:..",
+    "@types/react": "^18.3.1",
+    "typescript": "^5.3.3"
+  }
+}
