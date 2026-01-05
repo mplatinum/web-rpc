@@ -1,1 +1,1 @@
-export * from './codecs';
+export * from './codecs/index.js';

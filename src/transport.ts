@@ -1,4 +1,4 @@
-import type { RpcCodec } from './codec';
+import type { RpcCodec } from './codec.js';
 
 export type MessageHandler = (data: unknown) => void;
 export type CloseHandler = (code?: number, reason?: string) => void;

@@ -1,8 +1,8 @@
 import { type z, type ZodType } from 'zod';
-import { RpcCodec } from './codec';
-import { JsonRpc } from './codecs';
-import { WsTransport } from './ws';
-import { RpcError, RpcErrors, toRpcError } from './errors';
+import { RpcCodec } from './codec.js';
+import { JsonRpc } from './codecs/index.js';
+import { WsTransport } from './ws.js';
+import { RpcError, RpcErrors, toRpcError } from './errors.js';
 
 type Handler<TState, TParams> = (state: TState, params: TParams) => unknown | Promise<unknown>;
 type Predicate<TState> = (state: TState) => boolean | Promise<boolean>;

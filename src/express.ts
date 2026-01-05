@@ -1,8 +1,8 @@
 import type { Request, Response } from 'express';
-import { RpcCodec, RpcId, RpcPayload } from './codec';
-import { RpcRouter, type RpcTransport } from './router';
-import { RpcError, RpcErrors, toRpcError } from './errors';
-import { mapErrorToHttpStatus } from './codec';
+import { RpcCodec, RpcId, RpcPayload } from './codec.js';
+import { RpcRouter, type RpcTransport } from './router.js';
+import { RpcError, RpcErrors, toRpcError } from './errors.js';
+import { mapErrorToHttpStatus } from './codec.js';
 import type { RequestHandler } from 'express';
 
 export type ExpressHandlerOptions = {

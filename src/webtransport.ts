@@ -1,7 +1,7 @@
-import { RpcCodec, RpcId, RpcPayload, RpcRequestPayload } from './codec';
-import { RpcError, RpcErrors, rpcErrorFromJsonRpc, toRpcError } from './errors';
-import { RpcRouter } from './router';
-import type { PendingServerCall, ServerCallOptions, StatefulTransport } from './transport';
+import { RpcCodec, RpcId, RpcPayload, RpcRequestPayload } from './codec.js';
+import { RpcError, RpcErrors, rpcErrorFromJsonRpc, toRpcError } from './errors.js';
+import { RpcRouter } from './router.js';
+import type { PendingServerCall, ServerCallOptions, StatefulTransport } from './transport.js';
 
 export type WebTransportHandlerOptions<TState> = {
   codec?: RpcCodec;

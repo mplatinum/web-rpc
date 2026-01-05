@@ -1,7 +1,7 @@
 import { type z, type ZodType } from 'zod';
-import { RpcId, RpcPayload, RpcRequestPayload } from '../codec';
-import { RpcError, RpcErrors, rpcErrorFromJsonRpc } from '../errors';
-import { BrowserCodec, JsonRpc } from './codecs';
+import { RpcId, RpcPayload, RpcRequestPayload } from '../codec.js';
+import { RpcError, RpcErrors, rpcErrorFromJsonRpc } from '../errors.js';
+import { BrowserCodec, JsonRpc } from './codecs.js';
 
 type Pending = {
   resolve: (value: any) => void;

@@ -4,6 +4,7 @@
   "description": "TypeScript RPC server/client framework with WebSocket, Express, WebTransport adapters and pluggable codecs.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "type": "module",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -15,11 +16,6 @@
       "require": "./dist/client/index.js",
       "import": "./dist/esm/client/index.js"
     },
-    "./client/browser": {
-      "types": "./dist/client/index.d.ts",
-      "import": "./dist/client.browser.js",
-      "require": "./dist/client.browser.js"
-    },
     "./client/http": {
       "types": "./dist/client/http.d.ts",
       "require": "./dist/client/http.js",
@@ -29,6 +25,11 @@
       "types": "./dist/codecs/index.d.ts",
       "require": "./dist/codecs/index.js",
       "import": "./dist/esm/codecs/index.js"
+    },
+    "./codecs/msgpack": {
+      "types": "./dist/codecs/msgpack.d.ts",
+      "require": "./dist/codecs/msgpack.js",
+      "import": "./dist/codecs/msgpack.mjs"
     },
     "./package.json": "./package.json"
   },

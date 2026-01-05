@@ -1,5 +1,5 @@
-import { HttpStatusFromError, JsonRpcErrorCodes, RpcError, RpcErrors } from '../errors';
-import { RpcErrorPayload } from './types';
+import { HttpStatusFromError, JsonRpcErrorCodes, RpcError, RpcErrors } from '../errors.js';
+import { RpcErrorPayload } from './types.js';
 
 const textDecoder = typeof TextDecoder !== 'undefined' ? new TextDecoder() : undefined;
 

@@ -1,6 +1,6 @@
 import { type z, type ZodType } from 'zod';
-import { RpcCodec, RpcPayload, RpcRequestPayload } from '../codec';
-import { RpcError, RpcErrors, rpcErrorFromJsonRpc } from '../errors';
+import { RpcCodec, RpcPayload, RpcRequestPayload } from '../codec.js';
+import { RpcError, RpcErrors, rpcErrorFromJsonRpc } from '../errors.js';
 
 export type HttpClientOptions = {
   endpoint: string;

@@ -1,3 +1,3 @@
-export type { RpcClientOptions, CallOptions } from './ws';
-export { RpcWebsocketClient } from './ws';
-export { JsonRpc, MsgpackRpc, BrowserCodec } from './codecs';
+export type { RpcClientOptions, CallOptions } from './ws.js';
+export { RpcWebsocketClient } from './ws.js';
+export { JsonRpc, MsgpackRpc, BrowserCodec } from './codecs.js';

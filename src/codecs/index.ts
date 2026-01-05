@@ -1,4 +1,4 @@
-export * from './types';
-export * from './json';
-export * from './msgpack';
-export { mapErrorToHttpStatus } from './utils';
+export * from './types.js';
+export * from './json.js';
+export * from './msgpack.js';
+export { mapErrorToHttpStatus } from './utils.js';

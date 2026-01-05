@@ -3,7 +3,7 @@ import express from 'express';
 import type { IncomingMessage } from 'http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { createRouter, MsgpackRpc, WsTransport, ExpressTransport, RpcError, RpcErrors } from '@mplatinum/web-rpc';
-import { NoParams, PingMessage, SumMessage, EchoMessage, SetUserMessage } from './types';
+import { NoParams, PingMessage, SumMessage, EchoMessage, SetUserMessage } from './types.js';
 
 type RpcState = {
   source: 'http' | 'ws';

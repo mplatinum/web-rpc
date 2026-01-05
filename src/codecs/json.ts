@@ -1,6 +1,6 @@
-import { RpcError, RpcErrors } from '../errors';
-import { RpcCodec, RpcPayload, RpcRequestPayload, RpcId } from './types';
-import { rpcErrorToJsonRpc, unwrapDataContainer, toUint8Array, utf8FromBytes } from './utils';
+import { RpcError, RpcErrors } from '../errors.js';
+import { RpcCodec, RpcPayload, RpcRequestPayload, RpcId } from './types.js';
+import { rpcErrorToJsonRpc, unwrapDataContainer, toUint8Array, utf8FromBytes } from './utils.js';
 
 export class JsonRpc implements RpcCodec {
   public readonly contentType = 'application/json';

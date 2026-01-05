@@ -1,4 +1,4 @@
-import { RpcError } from '../errors';
+import { RpcError } from '../errors.js';
 
 export type RpcId = string | number | null | undefined;
 

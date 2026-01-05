@@ -1,15 +1,15 @@
 {
   "compilerOptions": {
-    "target": "ES2019",
-    "module": "CommonJS",
+    "target": "es2019",
+    "module": "commonjs",
     "rootDir": ".",
     "outDir": "dist",
     "strict": true,
-    "moduleResolution": "Node",
+    "moduleResolution": "node",
     "esModuleInterop": true,
     "skipLibCheck": true,
     "types": ["node"],
-    "lib": ["ES2019"]
+    "lib": ["es2019"]
   },
   "include": ["index.ts"]
 }

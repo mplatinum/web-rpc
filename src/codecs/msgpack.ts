@@ -1,33 +1,30 @@
-import { RpcError, RpcErrors } from '../errors';
-import { RpcCodec, RpcErrorPayload, RpcPayload, RpcRequestPayload, RpcId } from './types';
-import { rpcErrorToJsonRpc, unwrapDataContainer, toUint8Array } from './utils';
+import { RpcError, RpcErrors } from '../errors.js';
+import { RpcCodec, RpcErrorPayload, RpcPayload, RpcRequestPayload, RpcId } from './types.js';
+import { rpcErrorToJsonRpc, unwrapDataContainer, toUint8Array } from './utils.js';
 
-type MsgpackModule = typeof import('@msgpack/msgpack');
+type MsgpackModule = {
+  encode: (value: unknown) => Uint8Array;
+  decode: (value: unknown) => unknown;
+};
 
-let cachedMsgpack: MsgpackModule | undefined;
-let loadingMsgpack: Promise<MsgpackModule | undefined> | undefined;
+let cachedMsgpack: MsgpackModule | null = null;
+
+const missingMsgpackError = (err?: unknown): RpcError =>
+  new RpcError({
+    error: RpcErrors.INTERNAL_ERROR,
+    message: 'Msgpack codec requires @msgpack/msgpack. Install it to use this codec.',
+    data: err instanceof Error ? err.message : undefined
+  });
+
+try {
+  cachedMsgpack = await import('@msgpack/msgpack') as MsgpackModule;
+} catch {
+}
 
 const loadMsgpack = (): MsgpackModule => {
   if (cachedMsgpack) return cachedMsgpack;
 
-  // Allow host apps to provide a global msgpack implementation to avoid hard dependency.
-  const globalMsgpack = (globalThis as any)?.msgpack ?? (globalThis as any)?.MessagePack;
-  if (typeof globalMsgpack?.encode === 'function' && typeof globalMsgpack?.decode === 'function') {
-    cachedMsgpack = globalMsgpack as MsgpackModule;
-    return cachedMsgpack;
-  }
-
-  try {
-    const required = (typeof require !== 'undefined' && require('@msgpack/msgpack')) as MsgpackModule;
-    cachedMsgpack = required;
-    return required;
-  } catch (err) {
-    throw new RpcError({
-      error: RpcErrors.INTERNAL_ERROR,
-      message: 'Msgpack codec requires @msgpack/msgpack. Install it to use this codec.',
-      data: err instanceof Error ? err.message : undefined
-    });
-  }
+  throw missingMsgpackError();
 };
 
 export class MsgpackRpc implements RpcCodec {
