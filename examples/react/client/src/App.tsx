@@ -3,7 +3,6 @@ import { MsgpackRpc } from '@mplatinum/web-rpc/client';
 import { RpcError } from '@mplatinum/web-rpc';
 import { useRpcHttp, useRpcWebSocket } from '@mplatinum/react-web-rpc';
 import { RequestSchemas, ResponseSchemas, type RpcMethod, type ResponseSchemaTs } from './rpcSchemas';
-import { z } from 'zod';
 
 type HistoryEntry = {
   type: 'http' | 'ws' | 'notify';

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { JsonRpc, RpcError, type RpcPayload } from '@mplatinum/web-rpc';
+import { JsonRpc, type RpcPayload } from '@mplatinum/web-rpc';
 import { RpcWebsocketClient, type BrowserCodec, type CallOptions } from '@mplatinum/web-rpc/client';
 import { type z, type ZodType } from 'zod';
 
