@@ -56,15 +56,17 @@ export const useRpcHttp = (options: UseRpcHttpOptions) => {
     []
   );
 
-  const call = useCallback(
-    async <TSchema extends ZodType>(
-      method: string,
-      params: unknown,
-      opts?: HttpCallOptions<TSchema>
-    ): Promise<TSchema extends ZodType ? z.infer<TSchema> : unknown> => {
+  type HttpCallWithSchema<TSchema extends ZodType> = HttpCallOptions<TSchema> & { schema: TSchema };
+  type HttpCall = {
+    <TSchema extends ZodType>(method: string, params: unknown, opts: HttpCallWithSchema<TSchema>): Promise<z.infer<TSchema>>;
+    (method: string, params: unknown, opts?: HttpCallOptions): Promise<unknown>;
+  };
+
+  const call = useCallback<HttpCall>(
+    async (method: string, params: unknown, opts?: HttpCallOptions) => {
       setSafeState(prev => ({ ...prev, loading: true }));
       try {
-        const result = await client.call(method, params, opts);
+        const result = await client.call(method, params, opts as HttpCallOptions);
         setSafeState(() => ({
           loading: false,
         }));

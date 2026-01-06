@@ -117,13 +117,12 @@ export const useRpcWebSocket = (options: UseRpcWebSocketOptions) => {
   );
 
   const call = useCallback(
-    async <TSchema extends ZodType>(
-      method: string,
-      params: unknown,
-      opts?: CallOptions<TSchema>
-    ): Promise<TSchema extends ZodType ? z.infer<TSchema> : unknown> => {
+    (async (method: string, params: unknown, opts?: CallOptions) => {
       const client = await requireClient();
       return client.call(method, params, opts);
+    }) as {
+      <TSchema extends ZodType>(method: string, params: unknown, opts: CallOptions<TSchema> & { schema: TSchema }): Promise<z.infer<TSchema>>;
+      (method: string, params: unknown, opts?: CallOptions): Promise<unknown>;
     },
     [requireClient]
   );

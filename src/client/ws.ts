@@ -104,8 +104,10 @@ export class RpcWebsocketClient {
   async call<TSchema extends ZodType>(
     method: string,
     params: unknown,
-    opts: CallOptions<TSchema> = {} as CallOptions<TSchema>
-  ): Promise<TSchema extends ZodType ? z.infer<TSchema> : unknown> {
+    opts: CallOptions<TSchema> & { schema: TSchema }
+  ): Promise<z.infer<TSchema>>;
+  async call(method: string, params: unknown, opts?: CallOptions): Promise<unknown>;
+  async call(method: string, params: unknown, opts: CallOptions = {}): Promise<unknown> {
     if (!this.isOpen()) {
       return Promise.reject(new Error('WebSocket is not connected'));
     }
@@ -118,7 +120,7 @@ export class RpcWebsocketClient {
       return Promise.reject(err);
     }
 
-    return new Promise<TSchema extends ZodType ? z.infer<TSchema> : unknown>((resolve, reject) => {
+    return new Promise<unknown>((resolve, reject) => {
       const timeout = setTimeout(() => {
         this.pending.delete(id);
         reject(new Error(`Timeout after ${opts.timeoutMs ?? this.defaultTimeoutMs}ms`));
@@ -238,13 +240,16 @@ export class RpcWebsocketClient {
     this.onStateChange?.(state);
   }
 
-  private validateWithSchema<T>(schema: ZodType | undefined, value: T): T {
-    if (!schema) return value;
+  private validateWithSchema<TSchema extends ZodType | undefined>(
+    schema: TSchema,
+    value: unknown
+  ): TSchema extends ZodType ? z.infer<TSchema> : unknown {
+    if (!schema) return value as TSchema extends ZodType ? z.infer<TSchema> : unknown;
     const parsed = schema.safeParse(value);
     if (!parsed.success) {
       throw new RpcError({ error: RpcErrors.INVALID_PARAMS, message: parsed.error.message });
     }
-    return parsed.data as T;
+    return parsed.data as TSchema extends ZodType ? z.infer<TSchema> : unknown;
   }
 
   private isOpen(): boolean {

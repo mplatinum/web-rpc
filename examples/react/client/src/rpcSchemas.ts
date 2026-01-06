@@ -1,4 +1,3 @@
-import { zstdDecompress } from 'node:zlib';
 import { z } from 'zod';
 
 export const RequestSchemas = {
@@ -35,3 +34,4 @@ export const ResponseSchemas = {
 } as const;
 
 export type RpcMethod = keyof typeof RequestSchemas;
+export type ResponseSchemaTs = z.infer<typeof ResponseSchemas[keyof typeof ResponseSchemas]>;

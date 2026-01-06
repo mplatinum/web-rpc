@@ -34,12 +34,24 @@ export class RpcHttpClient {
     this.defaultTimeoutMs = options.defaultTimeoutMs ?? 3000;
     this.getAuthToken = options.getAuthToken;
   }
+  
+  async call<TSchema extends ZodType>(
+    method: string,
+    params: unknown,
+    opts: HttpCallOptions<TSchema> & { schema: TSchema }
+  ): Promise<z.infer<TSchema>>;
+  
+  async call(
+    method: string,
+    params: unknown,
+    opts?: HttpCallOptions
+  ): Promise<unknown>;
 
   async call<TSchema extends ZodType>(
     method: string,
     params: unknown,
-    opts: HttpCallOptions<TSchema> = {} as HttpCallOptions<TSchema>
-  ): Promise<TSchema extends ZodType ? z.infer<TSchema> : unknown> {
+    opts: HttpCallOptions<TSchema> & { schema: TSchema }
+  ): Promise<z.infer<TSchema>> {
     const id = Date.now();
     const payload: RpcRequestPayload = { id, method, params };
     const headers: Record<string, string> = { 'content-type': this.codec.contentType };
@@ -72,9 +84,9 @@ export class RpcHttpClient {
 
       if ('result' in decoded) {
         return this.validateWithSchema(
-          opts.schema as ZodType | undefined,
+          opts?.schema,
           decoded.result
-        ) as TSchema extends ZodType ? z.infer<TSchema> : unknown;
+        )
       }
 
       throw new RpcError({ error: RpcErrors.INVALID_REQUEST, message: 'Invalid RPC response' });
@@ -111,12 +123,17 @@ export class RpcHttpClient {
     }
   }
 
-  private validateWithSchema<T>(schema: ZodType | undefined, value: T): T {
+  private validateWithSchema<TSchema extends ZodType>(
+    schema: TSchema,
+    value: unknown
+  ): z.infer<TSchema>;
+
+  private validateWithSchema(schema: undefined, value: unknown): unknown;
+  
+  private validateWithSchema(schema: ZodType | undefined, value: unknown) {
     if (!schema) return value;
     const parsed = schema.safeParse(value);
-    if (!parsed.success) {
-      throw new RpcError({ error: RpcErrors.INVALID_PARAMS, message: parsed.error.message });
-    }
-    return parsed.data as T;
+    if (!parsed.success) throw new RpcError({ error: RpcErrors.INVALID_PARAMS, message: parsed.error.message });
+    return parsed.data;
   }
 }

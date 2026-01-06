@@ -1,10 +1,10 @@
 import { RpcWebsocketClient, MsgpackRpc } from '@mplatinum/web-rpc/client';
 import { RpcHttpClient } from '@mplatinum/web-rpc/client/http';
 import type { RpcPayload } from '@mplatinum/web-rpc';
-import { RequestSchemas, type RpcParams } from '../server/types';
-
+import { RequestSchemas, type RpcParams, ResponseSchemas } from '../server/types';
 type RpcMethod = keyof RpcParams;
 type LogEntryType = 'request' | 'response' | 'notify' | 'error';
+type Method = keyof RequestSchemas;
 
 const getElement = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -88,7 +88,7 @@ function validateParams(method: string, params: unknown): unknown {
 
 async function doHttpCall(isNotify: boolean): Promise<void> {
   const endpoint = httpEndpoint.value.trim();
-  const method = httpMethod.value.trim();
+  const method = httpMethod.value.trim() as Method;
   if (!endpoint || !method) {
     log('error', 'HTTP endpoint and method are required');
     return;
@@ -118,7 +118,7 @@ async function doHttpCall(isNotify: boolean): Promise<void> {
       return;
     }
 
-    const result = await client.call(method, params);
+    const result = await client.call(method, params, { schema: ResponseSchemas[method] });
     log('response', `HTTP result for ${method}`, result);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -189,7 +189,7 @@ async function doWsCall(isNotify: boolean): Promise<void> {
     return;
   }
 
-  const method = wsMethod.value.trim();
+  const method = wsMethod.value.trim() as Method;
   if (!method) {
     log('error', 'Method is required for WebSocket call');
     return;
@@ -211,7 +211,7 @@ async function doWsCall(isNotify: boolean): Promise<void> {
       wsClient.notify(method, params);
       log('response', `Sent notification ${method}`);
     } else {
-      const result = await wsClient.call(method, params);
+      const result = await wsClient.call(method, params, { schema: ResponseSchemas[method] });
       log('response', `WS result for ${method}`, result);
     }
   } catch (err) {

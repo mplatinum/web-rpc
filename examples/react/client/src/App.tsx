@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { MsgpackRpc } from '@mplatinum/web-rpc/client';
 import { RpcError } from '@mplatinum/web-rpc';
 import { useRpcHttp, useRpcWebSocket } from '@mplatinum/react-web-rpc';
-import { RequestSchemas, ResponseSchemas, type RpcMethod } from './rpcSchemas';
+import { RequestSchemas, ResponseSchemas, type RpcMethod, type ResponseSchemaTs } from './rpcSchemas';
+import { z } from 'zod';
 
 type HistoryEntry = {
   type: 'http' | 'ws' | 'notify';
@@ -49,7 +50,7 @@ function App() {
   const [method, setMethod] = useState<RpcMethod>('ping');
   const [paramsInput, setParamsInput] = useState('{}');
   const [history, setHistory] = useState<HistoryEntry[]>([]);
-  const [lastHttpResult, setLastHttpResult] = useState<unknown>(null);
+  const [lastHttpResult, setLastHttpResult] = useState<ResponseSchemaTs|null>(null);
 
   const http = useRpcHttp({
     endpoint: httpEndpoint,
@@ -68,6 +69,17 @@ function App() {
   const appendHistory = (entry: Omit<HistoryEntry, 'at'>) => {
     setHistory(prev => [{ ...entry, at: Date.now() }, ...prev.slice(0, 7)]);
   };
+
+  useEffect(() => {
+    async function firstPing() {
+      const ping = {
+        message: 'ping', 
+      }
+      const result = await http.call('ping', ping, { schema: ResponseSchemas.ping });
+      setLastHttpResult(result);
+    }
+    firstPing();
+  }, []);
 
   const runHttp = async (asNotify: boolean) => {
     try {
