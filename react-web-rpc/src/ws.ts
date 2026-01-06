@@ -22,23 +22,24 @@ export type RpcNotification = {
 
 export type RpcWebSocketState = {
   status: WsStatus;
-  lastError?: Error | RpcError;
-  notifications: RpcNotification[];
 };
 
 const createDefaultState = (): RpcWebSocketState => ({
   status: 'idle',
-  notifications: []
 });
 
-const MAX_NOTIFICATIONS = 20;
-
 export const useRpcWebSocket = (options: UseRpcWebSocketOptions) => {
-  const { url, protocols, autoConnect = true, codec = new JsonRpc(), defaultTimeoutMs, onNotification } = options;
+  const {
+    url,
+    protocols,
+    autoConnect = true,
+    defaultTimeoutMs,
+    onNotification
+  } = options;
 
-  const maxNotifications = useMemo(
-    () => options.storeNotifications ?? MAX_NOTIFICATIONS,
-    [options.storeNotifications]
+  const codec = useMemo(
+    () => options.codec ?? new JsonRpc(), 
+    [options.codec]
   );
 
   const clientRef = useRef<RpcWebsocketClient | null>(null);
@@ -63,13 +64,8 @@ export const useRpcWebSocket = (options: UseRpcWebSocketOptions) => {
   const handleNotification = useCallback(
     (payload: RpcPayload) => {
       onNotification?.(payload);
-      setSafeState(prev => {
-        const next = [...prev.notifications, { at: Date.now(), payload }];
-        while (next.length > maxNotifications) next.shift();
-        return { ...prev, notifications: next };
-      });
     },
-    [maxNotifications, onNotification, setSafeState]
+    [onNotification]
   );
 
   const disconnect = useCallback(() => {
@@ -91,7 +87,7 @@ export const useRpcWebSocket = (options: UseRpcWebSocketOptions) => {
     const client = new RpcWebsocketClient(socket, { codec, defaultTimeoutMs });
 
     client.onNotification = handleNotification;
-    client.onError = err => setSafeState(prev => ({ ...prev, lastError: err as Error }));
+    client.onError = err => { throw err };
     client.onStateChange = nextState => {
       setSafeState(prev => ({ ...prev, status: nextState }));
       if (nextState === 'closed' || nextState === 'error') {
@@ -107,7 +103,6 @@ export const useRpcWebSocket = (options: UseRpcWebSocketOptions) => {
       return client;
     } catch (err) {
       socket.close();
-      setSafeState(prev => ({ ...prev, status: 'error', lastError: err as Error }));
       throw err;
     }
   }, [codec, defaultTimeoutMs, handleNotification, protocols, setSafeState, url]);
@@ -167,7 +162,7 @@ export const useRpcWebSocket = (options: UseRpcWebSocketOptions) => {
     notify,
     resetNotifications,
     connected: state.status === 'open',
-    ...state
+    status: state.status,
   };
 };
 

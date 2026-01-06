@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { MsgpackRpc } from '@mplatinum/web-rpc/client';
+import { RpcError } from '@mplatinum/web-rpc';
 import { useRpcHttp, useRpcWebSocket } from '@mplatinum/react-web-rpc';
-import { RequestSchemas, type RpcMethod } from './rpcSchemas';
-import { RpcError } from '../../../../dist';
+import { RequestSchemas, ResponseSchemas, type RpcMethod } from './rpcSchemas';
 
 type HistoryEntry = {
   type: 'http' | 'ws' | 'notify';
@@ -41,6 +41,7 @@ const parseParams = (method: RpcMethod, raw: string): unknown => {
   return parsed.data;
 };
 
+
 function App() {
   const codec = useMemo(() => new MsgpackRpc(), []);
   const [httpEndpoint, setHttpEndpoint] = useState(defaultRpcEndpoint);
@@ -48,6 +49,7 @@ function App() {
   const [method, setMethod] = useState<RpcMethod>('ping');
   const [paramsInput, setParamsInput] = useState('{}');
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [lastHttpResult, setLastHttpResult] = useState<unknown>(null);
 
   const http = useRpcHttp({
     endpoint: httpEndpoint,
@@ -76,13 +78,13 @@ function App() {
         return;
       }
 
-      const result = await http.call(method, params);
+      const result = await http.call(method, params, { schema: ResponseSchemas[method] });
+      setLastHttpResult(result);
       appendHistory({ type: 'http', method, payload: result });
     } catch (err) {
       if(err instanceof Error || err instanceof RpcError) {
         alert(err.message);
       }
-      console.log(typeof err);
       console.error(err);
     }
   };
@@ -103,7 +105,7 @@ function App() {
         return;
       }
 
-      const result = await ws.call(method, params);
+      const result = await ws.call(method, params, { schema: ResponseSchemas[method] });
       appendHistory({ type: 'ws', method, payload: result });
     } catch (err) {
       if(err instanceof Error || err instanceof RpcError) {
@@ -121,7 +123,7 @@ function App() {
       <header>
         <div>
           <h1>Web RPC React Hooks</h1>
-          <p>Call the demo RPC server over HTTP or WebSocket using the new React hooks.</p>
+          <p>Call the demo RPC server over HTTP or WebSocket using React hooks.</p>
         </div>
         <div className="badge">Msgpack</div>
       </header>
@@ -140,7 +142,6 @@ function App() {
             </button>
           </div>
           <small className="muted">Status: {ws.status}</small>
-          {ws.lastError ? <div className="error">WebSocket error: {String(ws.lastError)}</div> : null}
         </div>
       </section>
 
@@ -178,12 +179,11 @@ function App() {
                 Notify
               </button>
             </div>
-            {http.lastResult ? (
-              <pre className="result">{formatJson(http.lastResult)}</pre>
+            {lastHttpResult ? (
+              <pre className="result">{formatJson(lastHttpResult)}</pre>
             ) : (
               <div className="placeholder">Result will appear here.</div>
             )}
-            {http.lastError ? <div className="error">HTTP error: {String(http.lastError)}</div> : null}
           </div>
           <div className="stack">
             <h3>WebSocket</h3>
@@ -204,19 +204,6 @@ function App() {
               </pre>
             ) : (
               <div className="placeholder">Results from WebSocket calls will appear here.</div>
-            )}
-            {ws.notifications.length ? (
-              <div className="notifications">
-                <div className="subtitle">Server notifications</div>
-                {ws.notifications.map(note => (
-                  <div key={note.at} className="notification">
-                    <div className="muted">{new Date(note.at).toLocaleTimeString()}</div>
-                    <pre>{formatJson(note.payload)}</pre>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="placeholder">No notifications yet.</div>
             )}
           </div>
         </div>
