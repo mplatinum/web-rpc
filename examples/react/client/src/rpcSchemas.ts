@@ -34,4 +34,4 @@ export const ResponseSchemas = {
 } as const;
 
 export type RpcMethod = keyof typeof RequestSchemas;
-export type ResponseSchemaTs = z.infer<typeof ResponseSchemas[keyof typeof ResponseSchemas]>;
+export type RpcResponse = z.infer<typeof ResponseSchemas[keyof typeof ResponseSchemas]>;

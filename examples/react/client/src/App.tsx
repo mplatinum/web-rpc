@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { MsgpackRpc } from '@mplatinum/web-rpc/client';
 import { RpcError } from '@mplatinum/web-rpc';
 import { useRpcHttp, useRpcWebSocket } from '@mplatinum/react-web-rpc';
-import { RequestSchemas, ResponseSchemas, type RpcMethod, type ResponseSchemaTs } from './rpcSchemas';
+import { RequestSchemas, ResponseSchemas, type RpcMethod, type RpcResponse } from './rpcSchemas';
 
 type HistoryEntry = {
   type: 'http' | 'ws' | 'notify';
@@ -49,7 +49,7 @@ function App() {
   const [method, setMethod] = useState<RpcMethod>('ping');
   const [paramsInput, setParamsInput] = useState('{}');
   const [history, setHistory] = useState<HistoryEntry[]>([]);
-  const [lastHttpResult, setLastHttpResult] = useState<ResponseSchemaTs|null>(null);
+  const [lastHttpResult, setLastHttpResult] = useState<RpcResponse|null>(null);
 
   const http = useRpcHttp({
     endpoint: httpEndpoint,
