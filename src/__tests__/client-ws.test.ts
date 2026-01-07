@@ -139,9 +139,9 @@ test('invokes onNotification for incoming notification', async () => {
   await connected;
 
   let received;
-  client.onNotification = payload => {
+  client.onNotification((payload) => {
     received = payload;
-  };
+  });
 
   socket.emitMessage(JSON.stringify({ jsonrpc: '2.0', method: 'notify', params: { ok: true } }));
   await new Promise(resolve => setTimeout(resolve, 0));

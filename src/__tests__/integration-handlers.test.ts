@@ -84,7 +84,9 @@ test('RpcWsClient integrates with WsHandler', async t => {
 
   const client = new RpcWebsocketClient(ws as any, { codec, defaultTimeoutMs: 500 });
   const notifications: any[] = [];
-  client.onNotification = payload => notifications.push(payload);
+  client.onNotification((payload) => {
+    notifications.push(payload);
+  });
 
   await client.connect();
   const sum = await client.call('sum', { a: 2, b: 3 });

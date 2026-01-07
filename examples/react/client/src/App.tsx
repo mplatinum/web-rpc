@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MsgpackRpc } from '@mplatinum/web-rpc/client';
-import { RpcError, RpcPayload } from '@mplatinum/web-rpc';
+import { RpcError } from '@mplatinum/web-rpc';
 import { useRpcHttp, useRpcWebSocket } from '@mplatinum/react-web-rpc';
-import { RequestSchemas, ResponseSchemas, type RpcMethod, type RpcResponse, type RpcNotification } from './rpcSchemas';
+import { RequestSchemas, ResponseSchemas, NotificationSchemas, type RpcMethod, type RpcResponse } from './rpcSchemas';
 
 type HistoryEntry = {
   type: 'http' | 'ws' | 'notify';
@@ -62,16 +62,21 @@ function App() {
     codec,
   });
 
-  const onNotification = (notif: RpcPayload) => {
-    appendHistory({ type: 'notify', method, payload: notif });
-  }
-
   const ws = useRpcWebSocket({
     url: wsUrl,
     codec,
     protocols: ['msgpack'],
     autoConnect: false,
-    onNotification
+    notificationHandlers: {
+      "server-ready": (params) => {
+        console.log(params.message);
+        appendHistory({ type: 'notify', method: 'server-ready', payload: params });
+      }
+    },
+    notificationSchemas: NotificationSchemas,
+    notificationFallback: (notif) => {
+      appendHistory({ type: 'notify', method, payload: notif });
+    }
   });
 
 
@@ -134,7 +139,7 @@ function App() {
   };
 
   const connectionPill = ws.connected ? 'pill ready' : ws.status === 'connecting' ? 'pill warn' : 'pill';
-
+  console.log(ws.connected, ws.status);
   return (
     <div className="page">
       <header>

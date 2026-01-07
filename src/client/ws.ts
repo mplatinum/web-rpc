@@ -32,6 +32,16 @@ export type CallOptions<TSchema extends ZodType = ZodType> = {
   schema?: TSchema;
 };
 
+export type NotificationHandlerMap<TSchemas extends Record<string, ZodType>> = {
+  [K in keyof TSchemas]?: (params: z.infer<TSchemas[K]>, method: K) => void | Promise<void>;
+};
+
+export type NotificationConfig<TSchemas extends Record<string, ZodType>> = {
+  handlers: NotificationHandlerMap<TSchemas>;
+  schemas: TSchemas;
+  fallback?: (payload: RpcPayload) => void | Promise<void>;
+};
+
 export class RpcWebsocketClient {
   private readonly socket: WebSocketLike;
   private readonly codec: BrowserCodec;
@@ -40,7 +50,12 @@ export class RpcWebsocketClient {
   private nextId = 1;
   private bound = false;
 
-  public onNotification?: (payload: RpcPayload) => void;
+  private notificationHandlers?: Map<
+    string,
+    { schema: ZodType; handler: (params: unknown, method: string) => void | Promise<void> }
+  >;
+  private notificationFallback?: (payload: RpcPayload) => void | Promise<void>;
+
   public onStateChange?: (state: 'open' | 'closed' | 'error') => void;
   public onError?: (err: unknown) => void;
 
@@ -135,6 +150,38 @@ export class RpcWebsocketClient {
     return this.send({ method, params });
   }
 
+  onNotification(callback: (payload: RpcPayload) => void | Promise<void>): void;
+  onNotification<TSchemas extends Record<string, ZodType>>(
+    config: NotificationConfig<TSchemas>
+  ): void;
+  onNotification<TSchemas extends Record<string, ZodType>>(
+    configOrCallback: NotificationConfig<TSchemas> | ((payload: RpcPayload) => void | Promise<void>)
+  ): void {
+    // Simple callback mode (backward compatible)
+    if (typeof configOrCallback === 'function') {
+      this.notificationFallback = configOrCallback;
+      this.notificationHandlers = undefined;
+      return;
+    }
+
+    // Typed handlers mode
+    const { handlers, schemas, fallback } = configOrCallback;
+
+    // Build handler map with schema validation
+    this.notificationHandlers = new Map();
+    for (const [method, handler] of Object.entries(handlers)) {
+      const schema = schemas[method];
+      if (!schema) {
+        throw new Error(`No schema found for notification method: ${method}`);
+      }
+      if (handler) {
+        this.notificationHandlers.set(method, { schema, handler });
+      }
+    }
+
+    this.notificationFallback = fallback;
+  }
+
   private bindSocket(): void {
     if (this.bound) return;
     this.bound = true;
@@ -222,8 +269,26 @@ export class RpcWebsocketClient {
         return;
       }
 
-      if ('method' in payload && this.onNotification) {
-        this.onNotification(payload);
+      if ('method' in payload) {
+        const notificationPayload = payload as RpcRequestPayload;
+        const method = notificationPayload.method;
+
+        // Try typed handlers first
+        if (this.notificationHandlers?.has(method)) {
+          const entry = this.notificationHandlers.get(method)!;
+          try {
+            const validatedParams = this.validateWithSchema(entry.schema, notificationPayload.params);
+            void entry.handler(validatedParams, method);
+          } catch (err) {
+            this.onError?.(err);
+          }
+          return;
+        }
+
+        // Fall back to untyped handler
+        if (this.notificationFallback) {
+          this.notificationFallback(payload);
+        }
       }
     }
   }

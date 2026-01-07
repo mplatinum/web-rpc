@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { JsonRpc, type RpcPayload } from '@mplatinum/web-rpc';
-import { RpcWebsocketClient, type BrowserCodec, type CallOptions } from '@mplatinum/web-rpc/client';
+import { RpcWebsocketClient, type BrowserCodec, type CallOptions, type NotificationHandlerMap } from '@mplatinum/web-rpc/client';
 import { type z, type ZodType } from 'zod';
 
 export type WsStatus = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
 
-export type UseRpcWebSocketOptions = {
+export type UseRpcWebSocketOptions<TSchemas extends Record<string, ZodType> = Record<string, ZodType>> = {
   url: string;
   protocols?: string | string[];
   codec?: BrowserCodec;
   defaultTimeoutMs?: number;
   autoConnect?: boolean;
   storeNotifications?: number;
-  onNotification?: (payload: RpcPayload) => void;
+  onNotification?: (payload: RpcPayload) => void | Promise<void>;
+  // Typed notification config
+  notificationHandlers?: NotificationHandlerMap<TSchemas>;
+  notificationSchemas?: TSchemas;
+  notificationFallback?: (payload: RpcPayload) => void | Promise<void>;
 };
 
 export type RpcNotification = {
@@ -28,17 +32,22 @@ const createDefaultState = (): RpcWebSocketState => ({
   status: 'idle',
 });
 
-export const useRpcWebSocket = (options: UseRpcWebSocketOptions) => {
+export const useRpcWebSocket = <TSchemas extends Record<string, ZodType> = Record<string, ZodType>>(
+  options: UseRpcWebSocketOptions<TSchemas>
+) => {
   const {
     url,
     protocols,
     autoConnect = true,
     defaultTimeoutMs,
-    onNotification
+    onNotification,
+    notificationHandlers,
+    notificationSchemas,
+    notificationFallback
   } = options;
 
   const codec = useMemo(
-    () => options.codec ?? new JsonRpc(), 
+    () => options.codec ?? new JsonRpc(),
     [options.codec]
   );
 
@@ -61,17 +70,9 @@ export const useRpcWebSocket = (options: UseRpcWebSocketOptions) => {
     []
   );
 
-  const handleNotification = useCallback(
-    (payload: RpcPayload) => {
-      onNotification?.(payload);
-    },
-    [onNotification]
-  );
-
   const disconnect = useCallback(() => {
     const client = clientRef.current;
     if (!client) return;
-    client.onNotification = undefined;
     client.onError = undefined;
     client.onStateChange = undefined;
     clientRef.current = null;
@@ -86,7 +87,16 @@ export const useRpcWebSocket = (options: UseRpcWebSocketOptions) => {
     const socket = new WebSocket(url, protocols);
     const client = new RpcWebsocketClient(socket, { codec, defaultTimeoutMs });
 
-    client.onNotification = handleNotification;
+    if (notificationHandlers && notificationSchemas) {
+      client.onNotification({
+        handlers: notificationHandlers,
+        schemas: notificationSchemas,
+        fallback: notificationFallback
+      });
+    } else if (onNotification) {
+      client.onNotification(onNotification);
+    }
+
     client.onError = err => { throw err };
     client.onStateChange = nextState => {
       setSafeState(prev => ({ ...prev, status: nextState }));
@@ -95,7 +105,7 @@ export const useRpcWebSocket = (options: UseRpcWebSocketOptions) => {
       }
     };
 
-    setSafeState(prev => ({ ...prev, status: 'connecting', lastError: undefined }));
+    setSafeState(prev => ({ ...prev, status: 'connecting' }));
     try {
       await client.connect();
       clientRef.current = client;
@@ -105,7 +115,7 @@ export const useRpcWebSocket = (options: UseRpcWebSocketOptions) => {
       socket.close();
       throw err;
     }
-  }, [codec, defaultTimeoutMs, handleNotification, protocols, setSafeState, url]);
+  }, [codec, defaultTimeoutMs, onNotification, notificationHandlers, notificationSchemas, notificationFallback, protocols, setSafeState, url]);
 
   const requireClient = useCallback(
     async () => {
@@ -165,4 +175,4 @@ export const useRpcWebSocket = (options: UseRpcWebSocketOptions) => {
   };
 };
 
-export type UseRpcWebSocket = ReturnType<typeof useRpcWebSocket>;
+export type UseRpcWebSocket<TSchemas extends Record<string, ZodType> = Record<string, ZodType>> = ReturnType<typeof useRpcWebSocket<TSchemas>>;
