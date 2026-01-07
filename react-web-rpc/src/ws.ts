@@ -52,14 +52,48 @@ export const useRpcWebSocket = <TSchemas extends Record<string, ZodType> = Recor
   );
 
   const clientRef = useRef<RpcWebsocketClient | null>(null);
-  const mountedRef = useRef(true);
+  const socketRef = useRef<WebSocket | null>(null);
+  const connectPromiseRef = useRef<Promise<RpcWebsocketClient> | null>(null);
+  const protocolsRef = useRef<typeof protocols>(protocols);
+  const notificationHandlersRef = useRef<NotificationHandlerMap<TSchemas> | undefined>(notificationHandlers);
+  const notificationSchemasRef = useRef<TSchemas | undefined>(notificationSchemas);
+  const notificationFallbackRef = useRef<typeof notificationFallback>(notificationFallback);
+  const onNotificationRef = useRef<typeof onNotification>(onNotification);
+  const mountedRef = useRef(false);
   const [state, setState] = useState<RpcWebSocketState>(createDefaultState);
 
   useEffect(
-    () => () => {
-      mountedRef.current = false;
+    () => {
+      mountedRef.current = true;
+      return () => {
+        mountedRef.current = false;
+      };
     },
     []
+  );
+
+  useEffect(
+    () => {
+      protocolsRef.current = protocols;
+      notificationHandlersRef.current = notificationHandlers;
+      notificationSchemasRef.current = notificationSchemas;
+      notificationFallbackRef.current = notificationFallback;
+      onNotificationRef.current = onNotification;
+
+      const client = clientRef.current;
+      if (!client) return;
+
+      if (notificationHandlers && notificationSchemas) {
+        client.onNotification({
+          handlers: notificationHandlers,
+          schemas: notificationSchemas,
+          fallback: notificationFallback
+        });
+      } else if (onNotification) {
+        client.onNotification(onNotification);
+      }
+    },
+    [notificationFallback, notificationHandlers, notificationSchemas, onNotification, protocols]
   );
 
   const setSafeState = useCallback(
@@ -72,50 +106,72 @@ export const useRpcWebSocket = <TSchemas extends Record<string, ZodType> = Recor
 
   const disconnect = useCallback(() => {
     const client = clientRef.current;
-    if (!client) return;
-    client.onError = undefined;
-    client.onStateChange = undefined;
+    const socket = socketRef.current;
+
+    connectPromiseRef.current = null;
     clientRef.current = null;
-    client.close();
+    socketRef.current = null;
+
+    if (client) {
+      client.close();
+    } else if (socket) {
+      socket.close();
+    }
+
     setSafeState(prev => ({ ...prev, status: 'closed' }));
   }, [setSafeState]);
 
   const connect = useCallback(async () => {
     if (!url) throw new Error('WebSocket url is required');
     if (clientRef.current) return clientRef.current;
+    if (connectPromiseRef.current) return connectPromiseRef.current;
 
-    const socket = new WebSocket(url, protocols);
+    const socket = new WebSocket(url, protocolsRef.current);
+    socketRef.current = socket;
     const client = new RpcWebsocketClient(socket, { codec, defaultTimeoutMs });
-
-    if (notificationHandlers && notificationSchemas) {
-      client.onNotification({
-        handlers: notificationHandlers,
-        schemas: notificationSchemas,
-        fallback: notificationFallback
-      });
-    } else if (onNotification) {
-      client.onNotification(onNotification);
-    }
 
     client.onError = err => { throw err };
     client.onStateChange = nextState => {
       setSafeState(prev => ({ ...prev, status: nextState }));
       if (nextState === 'closed' || nextState === 'error') {
         clientRef.current = null;
+        socketRef.current = null;
+        connectPromiseRef.current = null;
       }
     };
 
-    setSafeState(prev => ({ ...prev, status: 'connecting' }));
-    try {
-      await client.connect();
-      clientRef.current = client;
-      setSafeState(prev => ({ ...prev, status: 'open' }));
-      return client;
-    } catch (err) {
-      socket.close();
-      throw err;
+    const currentHandlers = notificationHandlersRef.current;
+    const currentSchemas = notificationSchemasRef.current;
+    const currentFallback = notificationFallbackRef.current;
+    const currentOnNotification = onNotificationRef.current;
+
+    if (currentHandlers && currentSchemas) {
+      client.onNotification({
+        handlers: currentHandlers,
+        schemas: currentSchemas,
+        fallback: currentFallback
+      });
+    } else if (currentOnNotification) {
+      client.onNotification(currentOnNotification);
     }
-  }, [codec, defaultTimeoutMs, onNotification, notificationHandlers, notificationSchemas, notificationFallback, protocols, setSafeState, url]);
+
+    connectPromiseRef.current = (async () => {
+      setSafeState(prev => ({ ...prev, status: 'connecting' }));
+      try {
+        await client.connect();
+        clientRef.current = client;
+        connectPromiseRef.current = null;
+        setSafeState(prev => ({ ...prev, status: 'open' }));
+        return client;
+      } catch (err) {
+        socketRef.current = null;
+        connectPromiseRef.current = null;
+        socket.close();
+        throw err;
+      }
+    })();
+    return connectPromiseRef.current;
+  }, [codec, defaultTimeoutMs, setSafeState, url]);
 
   const requireClient = useCallback(
     async () => {
@@ -145,11 +201,6 @@ export const useRpcWebSocket = <TSchemas extends Record<string, ZodType> = Recor
     [requireClient]
   );
 
-  const resetNotifications = useCallback(
-    () => setSafeState(prev => ({ ...prev, notifications: [] })),
-    [setSafeState]
-  );
-
   useEffect(() => {
     if (!autoConnect) return;
     void connect();
@@ -169,7 +220,6 @@ export const useRpcWebSocket = <TSchemas extends Record<string, ZodType> = Recor
     disconnect,
     call,
     notify,
-    resetNotifications,
     connected: state.status === 'open',
     status: state.status,
   };

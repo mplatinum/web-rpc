@@ -8,6 +8,7 @@ type HistoryEntry = {
   type: 'http' | 'ws' | 'notify';
   method: string;
   payload: unknown;
+  direction: 'server' | 'client';
   at: number;
 };
 
@@ -66,16 +67,21 @@ function App() {
     url: wsUrl,
     codec,
     protocols: ['msgpack'],
-    autoConnect: false,
+    autoConnect: true,
     notificationHandlers: {
       "server-ready": (params) => {
         console.log(params.message);
-        appendHistory({ type: 'notify', method: 'server-ready', payload: params });
+        appendHistory({
+          type: 'notify',
+          method: 'server-ready',
+          payload: params,
+          direction: 'server',
+        });
       }
     },
     notificationSchemas: NotificationSchemas,
     notificationFallback: (notif) => {
-      appendHistory({ type: 'notify', method, payload: notif });
+      appendHistory({ type: 'notify', method, payload: notif, direction: 'server' });
     }
   });
 
@@ -96,13 +102,13 @@ function App() {
       const params = parseParams(method, paramsInput);
       if (asNotify) {
         await http.notify(method, params);
-        appendHistory({ type: 'notify', method, payload: params });
+        appendHistory({ type: 'notify', method, payload: params, direction: 'client' });
         return;
       }
       setLoading(true);
       const result = await http.call(method, params, { schema: ResponseSchemas[method] });
       setLastHttpResult(result);
-      appendHistory({ type: 'http', method, payload: result });
+      appendHistory({ type: 'http', method, payload: result, direction: 'server' });
     } catch (err) {
       if(err instanceof Error || err instanceof RpcError) {
         alert(err.message);
@@ -124,12 +130,12 @@ function App() {
 
       if (asNotify) {
         await ws.notify(method, params);
-        appendHistory({ type: 'notify', method, payload: params });
+        appendHistory({ type: 'notify', method, payload: params, direction: 'client' });
         return;
       }
 
       const result = await ws.call(method, params, { schema: ResponseSchemas[method] });
-      appendHistory({ type: 'ws', method, payload: result });
+      appendHistory({ type: 'ws', method, payload: result, direction: 'server' });
     } catch (err) {
       if(err instanceof Error || err instanceof RpcError) {
         alert(err.message);
@@ -139,7 +145,6 @@ function App() {
   };
 
   const connectionPill = ws.connected ? 'pill ready' : ws.status === 'connecting' ? 'pill warn' : 'pill';
-  console.log(ws.connected, ws.status);
   return (
     <div className="page">
       <header>
@@ -187,7 +192,7 @@ function App() {
           <label>Params (JSON)</label>
           <textarea rows={6} value={paramsInput} onChange={e => setParamsInput(e.target.value)} spellCheck={false} />
           <small className="muted">
-            Validated with Zod schemas from the server. Empty input sends &#123;&#125;.
+            Validated with Zod schemas from the server.
           </small>
         </div>
         <div className="actions">
@@ -216,9 +221,6 @@ function App() {
               <button className="ghost" onClick={() => void runWs(true)}>
                 Notify
               </button>
-              <button className="ghost" onClick={() => ws.resetNotifications()}>
-                Clear notifications
-              </button>
             </div>
             {history.find(h => h.type === 'ws') ? (
               <pre className="result">
@@ -242,6 +244,7 @@ function App() {
                 <div className="muted">{new Date(item.at).toLocaleTimeString()}</div>
                 <div className="inline">
                   <span className="pill">{item.type.toUpperCase()}</span>
+                  <span className='pill'>{item.direction}</span>
                   <code>{item.method}</code>
                 </div>
                 <pre>{formatJson(item.payload)}</pre>
