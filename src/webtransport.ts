@@ -1,7 +1,16 @@
-import { RpcCodec, RpcId, RpcPayload, RpcRequestPayload } from './codec.js';
-import { RpcError, RpcErrors, rpcErrorFromJsonRpc, toRpcError } from './errors.js';
-import { RpcRouter } from './router.js';
-import type { PendingServerCall, ServerCallOptions, StatefulTransport } from './transport.js';
+import { RpcCodec, RpcId, RpcPayload, RpcRequestPayload } from "./codec.js";
+import {
+  RpcError,
+  RpcErrors,
+  rpcErrorFromJsonRpc,
+  toRpcError,
+} from "./errors.js";
+import { RpcRouter } from "./router.js";
+import type {
+  PendingServerCall,
+  ServerCallOptions,
+  StatefulTransport,
+} from "./transport.js";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export type WebTransportHandlerOptions<TState> = {
@@ -18,19 +27,35 @@ export class WebTransportHandler<TState> {
   private nextId = 1;
   private readonly pending = new Map<RpcId, PendingServerCall>();
 
-  constructor(router: RpcRouter<TState>, transport: StatefulTransport, state: TState, opts?: WebTransportHandlerOptions<TState>) {
+  constructor(
+    router: RpcRouter<TState>,
+    transport: StatefulTransport,
+    state: TState,
+    opts?: WebTransportHandlerOptions<TState>
+  ) {
     this.router = router;
     this.transport = transport;
     this.state = state;
     this.codec = opts?.codec ?? router.codec;
     this.serverCallTimeoutMs = opts?.serverCallTimeoutMs ?? 5000;
 
-    this.transport.onMessage(data => this.handleMessage(data));
-    this.transport.onClose(() => this.rejectPending(new RpcError({ error: RpcErrors.INTERNAL_ERROR, message: 'Transport closed' })));
-    this.transport.onError?.(err => this.rejectPending(err));
+    this.transport.onMessage((data) => this.handleMessage(data));
+    this.transport.onClose(() =>
+      this.rejectPending(
+        new RpcError({
+          error: RpcErrors.INTERNAL_ERROR,
+          message: "Transport closed",
+        })
+      )
+    );
+    this.transport.onError?.((err) => this.rejectPending(err));
   }
 
-  async callClient(method: string, params: unknown, opts?: ServerCallOptions): Promise<unknown> {
+  async callClient(
+    method: string,
+    params: unknown,
+    opts?: ServerCallOptions
+  ): Promise<unknown> {
     const id = this.generateId();
     const codec = opts?.codec ?? this.codec;
     const timeoutMs = opts?.timeoutMs ?? this.serverCallTimeoutMs;
@@ -44,7 +69,7 @@ export class WebTransportHandler<TState> {
       }, timeoutMs);
 
       this.pending.set(id, { resolve, reject, timeout });
-      Promise.resolve(this.transport.send(encoded)).catch(err => {
+      Promise.resolve(this.transport.send(encoded)).catch((err) => {
         clearTimeout(timeout);
         this.pending.delete(id);
         reject(err);
@@ -63,15 +88,25 @@ export class WebTransportHandler<TState> {
     try {
       payload = await this.decode(data);
     } catch (err) {
-      this.transport.send(this.codec.encodeError(null, err instanceof RpcError ? err : new RpcError({ error: RpcErrors.PARSE_ERROR, message: 'Parse error' })));
+      this.transport.send(
+        this.codec.encodeError(
+          null,
+          err instanceof RpcError
+            ? err
+            : new RpcError({
+                error: RpcErrors.PARSE_ERROR,
+                message: "Parse error",
+              })
+        )
+      );
       return;
     }
 
-    if ('result' in payload || 'error' in payload) {
+    if ("result" in payload || "error" in payload) {
       const pending = this.pending.get(payload.id);
       if (!pending) return;
 
-      if ('result' in payload) {
+      if ("result" in payload) {
         pending.resolve(payload.result);
       } else {
         pending.reject(rpcErrorFromJsonRpc(payload.error));
@@ -82,17 +117,21 @@ export class WebTransportHandler<TState> {
       return;
     }
 
-    if ('method' in payload) {
+    if ("method" in payload) {
       const { id, method, params } = payload;
-      const isNotification = typeof id === 'undefined';
+      const isNotification = typeof id === "undefined";
       try {
         const result = await this.router.call(method, this.state, params);
         if (!isNotification) {
-          await this.transport.send(this.codec.encodeResponse(id ?? null, result));
+          await this.transport.send(
+            this.codec.encodeResponse(id ?? null, result)
+          );
         }
       } catch (err) {
         if (!isNotification) {
-          await this.transport.send(this.codec.encodeError(id ?? null, toRpcError(err)));
+          await this.transport.send(
+            this.codec.encodeError(id ?? null, toRpcError(err))
+          );
         }
       }
     }
@@ -100,9 +139,13 @@ export class WebTransportHandler<TState> {
 
   private async decode(data: unknown): Promise<RpcPayload> {
     if (this.codec.decode) return await this.codec.decode(data);
-    if (typeof data === 'string') return JSON.parse(data) as RpcPayload;
-    if (typeof Buffer !== 'undefined' && Buffer.isBuffer(data)) return JSON.parse(data.toString('utf-8')) as RpcPayload;
-    throw new RpcError({ error: RpcErrors.PARSE_ERROR, message: 'Unsupported payload' });
+    if (typeof data === "string") return JSON.parse(data) as RpcPayload;
+    if (typeof Buffer !== "undefined" && Buffer.isBuffer(data))
+      return JSON.parse(data.toString("utf-8")) as RpcPayload;
+    throw new RpcError({
+      error: RpcErrors.PARSE_ERROR,
+      message: "Unsupported payload",
+    });
   }
 
   private generateId(): number {

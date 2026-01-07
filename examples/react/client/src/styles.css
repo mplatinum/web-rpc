@@ -1,7 +1,8 @@
 :root {
-  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   color: #0f172a;
-  background: radial-gradient(circle at 20% 20%, #e7f2ff, #f8fafc 40%), radial-gradient(circle at 80% 0%, #f2e8ff, #f8fafc 35%);
+  background: radial-gradient(circle at 20% 20%, #e7f2ff, #f8fafc 40%),
+    radial-gradient(circle at 80% 0%, #f2e8ff, #f8fafc 35%);
   min-height: 100vh;
 }
 
@@ -83,7 +84,8 @@ textarea {
   border: 1px solid #cbd5e1;
   padding: 10px 12px;
   background: #f8fafc;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease,
+    background 0.15s ease;
 }
 
 input:focus,

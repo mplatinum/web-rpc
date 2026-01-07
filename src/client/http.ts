@@ -1,6 +1,6 @@
-import { type z, type ZodType } from 'zod';
-import { RpcCodec, RpcPayload, RpcRequestPayload } from '../codec.js';
-import { RpcError, RpcErrors, rpcErrorFromJsonRpc } from '../errors.js';
+import { type z, type ZodType } from "zod";
+import { RpcCodec, RpcPayload, RpcRequestPayload } from "../codec.js";
+import { RpcError, RpcErrors, rpcErrorFromJsonRpc } from "../errors.js";
 
 export type HttpClientOptions = {
   endpoint: string;
@@ -34,13 +34,13 @@ export class RpcHttpClient {
     this.defaultTimeoutMs = options.defaultTimeoutMs ?? 3000;
     this.getAuthToken = options.getAuthToken;
   }
-  
+
   async call<TSchema extends ZodType>(
     method: string,
     params: unknown,
     opts: HttpCallOptions<TSchema> & { schema: TSchema }
   ): Promise<z.infer<TSchema>>;
-  
+
   async call(
     method: string,
     params: unknown,
@@ -54,7 +54,9 @@ export class RpcHttpClient {
   ): Promise<z.infer<TSchema>> {
     const id = Date.now();
     const payload: RpcRequestPayload = { id, method, params };
-    const headers: Record<string, string> = { 'content-type': this.codec.contentType };
+    const headers: Record<string, string> = {
+      "content-type": this.codec.contentType,
+    };
 
     if (this.getAuthToken) {
       const token = await this.getAuthToken();
@@ -62,46 +64,64 @@ export class RpcHttpClient {
     }
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), opts?.timeoutMs ?? this.defaultTimeoutMs);
+    const timeout = setTimeout(
+      () => controller.abort(),
+      opts?.timeoutMs ?? this.defaultTimeoutMs
+    );
     if (opts?.signal) {
-      opts.signal.addEventListener('abort', () => controller.abort(), { once: true });
+      opts.signal.addEventListener("abort", () => controller.abort(), {
+        once: true,
+      });
     }
 
     try {
       const response = await this.fetchImpl(this.endpoint, {
-        method: 'POST',
+        method: "POST",
         headers,
-        body: await this.codec.encodeRequest(payload) as BodyInit,
-        signal: controller.signal
+        body: (await this.codec.encodeRequest(payload)) as BodyInit,
+        signal: controller.signal,
       });
 
-      const raw = this.codec.contentType.includes('json') ? await response.text() : await response.arrayBuffer();
-      const decoded: RpcPayload = this.codec.decode ? await this.codec.decode(raw) : (JSON.parse(raw as string) as RpcPayload);
+      const raw = this.codec.contentType.includes("json")
+        ? await response.text()
+        : await response.arrayBuffer();
+      const decoded: RpcPayload = this.codec.decode
+        ? await this.codec.decode(raw)
+        : (JSON.parse(raw as string) as RpcPayload);
 
-      if ('error' in decoded) {
+      if ("error" in decoded) {
         throw rpcErrorFromJsonRpc(decoded.error);
       }
 
-      if ('result' in decoded) {
-        return this.validateWithSchema(
-          opts?.schema,
-          decoded.result
-        )
+      if ("result" in decoded) {
+        return this.validateWithSchema(opts?.schema, decoded.result);
       }
 
-      throw new RpcError({ error: RpcErrors.INVALID_REQUEST, message: 'Invalid RPC response' });
+      throw new RpcError({
+        error: RpcErrors.INVALID_REQUEST,
+        message: "Invalid RPC response",
+      });
     } catch (err) {
       if (err instanceof RpcError) throw err;
-      throw new RpcError({ error: RpcErrors.INTERNAL_ERROR, message: (err as Error)?.message ?? 'HTTP transport error' });
+      throw new RpcError({
+        error: RpcErrors.INTERNAL_ERROR,
+        message: (err as Error)?.message ?? "HTTP transport error",
+      });
     } finally {
       clearTimeout(timeout);
     }
   }
 
-  async notify(method: string, params: unknown, opts?: HttpNotifyOptions): Promise<void> {
+  async notify(
+    method: string,
+    params: unknown,
+    opts?: HttpNotifyOptions
+  ): Promise<void> {
     const codec = opts?.codec ?? this.codec;
     const payload: RpcRequestPayload = { method, params };
-    const headers: Record<string, string> = { 'content-type': codec.contentType };
+    const headers: Record<string, string> = {
+      "content-type": codec.contentType,
+    };
 
     if (this.getAuthToken) {
       const token = await this.getAuthToken();
@@ -113,10 +133,10 @@ export class RpcHttpClient {
 
     try {
       await this.fetchImpl(this.endpoint, {
-        method: 'POST',
+        method: "POST",
         headers,
-        body: await codec.encodeRequest(payload) as BodyInit,
-        signal: controller.signal
+        body: (await codec.encodeRequest(payload)) as BodyInit,
+        signal: controller.signal,
       });
     } finally {
       clearTimeout(timeout);
@@ -129,11 +149,15 @@ export class RpcHttpClient {
   ): z.infer<TSchema>;
 
   private validateWithSchema(schema: undefined, value: unknown): unknown;
-  
+
   private validateWithSchema(schema: ZodType | undefined, value: unknown) {
     if (!schema) return value;
     const parsed = schema.safeParse(value);
-    if (!parsed.success) throw new RpcError({ error: RpcErrors.INVALID_PARAMS, message: parsed.error.message });
+    if (!parsed.success)
+      throw new RpcError({
+        error: RpcErrors.INVALID_PARAMS,
+        message: parsed.error.message,
+      });
     return parsed.data;
   }
 }

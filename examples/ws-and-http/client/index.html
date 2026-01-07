@@ -1,4 +1,4 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -13,7 +13,8 @@
         --accent-2: #22c55e;
         --text: #e5e7eb;
         --muted: #94a3b8;
-        --mono: ui-monospace, SFMono-Regular, SFMono, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        --mono: ui-monospace, SFMono-Regular, SFMono, Menlo, Monaco, Consolas,
+          "Liberation Mono", "Courier New", monospace;
       }
 
       * {
@@ -24,9 +25,21 @@
         margin: 0;
         padding: 0;
         font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-        background: radial-gradient(circle at 20% 20%, rgba(34, 197, 94, 0.12), transparent 25%),
-          radial-gradient(circle at 80% 10%, rgba(14, 165, 233, 0.14), transparent 24%),
-          radial-gradient(circle at 50% 80%, rgba(14, 165, 233, 0.08), transparent 25%),
+        background: radial-gradient(
+            circle at 20% 20%,
+            rgba(34, 197, 94, 0.12),
+            transparent 25%
+          ),
+          radial-gradient(
+            circle at 80% 10%,
+            rgba(14, 165, 233, 0.14),
+            transparent 24%
+          ),
+          radial-gradient(
+            circle at 50% 80%,
+            rgba(14, 165, 233, 0.08),
+            transparent 25%
+          ),
           var(--bg);
         color: var(--text);
       }
@@ -228,7 +241,11 @@
     <div class="page">
       <header>
         <h1>Web RPC playground</h1>
-        <p>Use the HTTP endpoint or WebSocket connection exposed by <code>examples/server</code> to try methods like <code>ping</code>, <code>sum</code>, and <code>whoami</code>.</p>
+        <p>
+          Use the HTTP endpoint or WebSocket connection exposed by
+          <code>examples/server</code> to try methods like <code>ping</code>,
+          <code>sum</code>, and <code>whoami</code>.
+        </p>
       </header>
 
       <div class="grid">
@@ -257,7 +274,14 @@
         </section>
 
         <section class="card">
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              gap: 10px;
+            "
+          >
             <h2>WebSocket RPC</h2>
             <div class="status">
               <span class="dot" id="ws-dot"></span>
@@ -298,11 +322,37 @@
 
           <div class="actions" style="margin-top: 12px">
             <div class="pill">Quick fill</div>
-            <button class="secondary quick" data-method="ping" data-params="{}">ping</button>
-            <button class="secondary quick" data-method="sum" data-params='{"a":2,"b":3}'>sum</button>
-            <button class="secondary quick" data-method="echo" data-params='{"msg":"hello"}'>echo</button>
-            <button class="secondary quick" data-method="set-user" data-params='{"name":"alice"}'>set-user</button>
-            <button class="secondary quick" data-method="whoami" data-params="{}">whoami</button>
+            <button class="secondary quick" data-method="ping" data-params="{}">
+              ping
+            </button>
+            <button
+              class="secondary quick"
+              data-method="sum"
+              data-params='{"a":2,"b":3}'
+            >
+              sum
+            </button>
+            <button
+              class="secondary quick"
+              data-method="echo"
+              data-params='{"msg":"hello"}'
+            >
+              echo
+            </button>
+            <button
+              class="secondary quick"
+              data-method="set-user"
+              data-params='{"name":"alice"}'
+            >
+              set-user
+            </button>
+            <button
+              class="secondary quick"
+              data-method="whoami"
+              data-params="{}"
+            >
+              whoami
+            </button>
           </div>
         </section>
       </div>

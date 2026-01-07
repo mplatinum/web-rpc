@@ -1,7 +1,17 @@
-import type { RpcCodec, RpcId, RpcPayload, RpcRequestPayload } from './codec.js';
-import { RpcError, RpcErrors, rpcErrorFromJsonRpc, toRpcError } from './errors.js';
-import type { RpcRouter, RpcTransport } from './router.js';
-import type { PendingServerCall, ServerCallOptions } from './transport.js';
+import type {
+  RpcCodec,
+  RpcId,
+  RpcPayload,
+  RpcRequestPayload,
+} from "./codec.js";
+import {
+  RpcError,
+  RpcErrors,
+  rpcErrorFromJsonRpc,
+  toRpcError,
+} from "./errors.js";
+import type { RpcRouter, RpcTransport } from "./router.js";
+import type { PendingServerCall, ServerCallOptions } from "./transport.js";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export type WsHandlerOptions<TState> = {
@@ -13,8 +23,14 @@ export type SocketLike = {
   readyState: number;
   send(data: unknown): void;
   close(code?: number, reason?: string): void;
-  on?(event: 'message' | 'close' | 'error', listener: (...args: unknown[]) => void): void;
-  addEventListener?(event: 'message' | 'close' | 'error', listener: (...args: unknown[]) => void): void;
+  on?(
+    event: "message" | "close" | "error",
+    listener: (...args: unknown[]) => void
+  ): void;
+  addEventListener?(
+    event: "message" | "close" | "error",
+    listener: (...args: unknown[]) => void
+  ): void;
 };
 
 export class WsHandler<TState> {
@@ -28,7 +44,12 @@ export class WsHandler<TState> {
   private defaultHandler?: (data: unknown) => void;
   private nextId = 1;
 
-  constructor(router: RpcRouter<TState>, socket: SocketLike, initialState: TState, options?: WsHandlerOptions<TState>) {
+  constructor(
+    router: RpcRouter<TState>,
+    socket: SocketLike,
+    initialState: TState,
+    options?: WsHandlerOptions<TState>
+  ) {
     this.router = router;
     this.socket = socket;
     this.state = initialState;
@@ -44,7 +65,11 @@ export class WsHandler<TState> {
     return this;
   }
 
-  async callClient(method: string, params: unknown, opts?: ServerCallOptions): Promise<unknown> {
+  async callClient(
+    method: string,
+    params: unknown,
+    opts?: ServerCallOptions
+  ): Promise<unknown> {
     const id = this.generateId();
     const codec = opts?.codec ?? this.codec;
     const timeoutMs = opts?.timeoutMs ?? this.serverCallTimeoutMs;
@@ -63,29 +88,42 @@ export class WsHandler<TState> {
     });
   }
 
-  async notifyClient(method: string, params: unknown, codec?: RpcCodec): Promise<void> {
+  async notifyClient(
+    method: string,
+    params: unknown,
+    codec?: RpcCodec
+  ): Promise<void> {
     const payload: RpcRequestPayload = { method, params };
     this.socket.send(await (codec ?? this.codec).encodeRequest(payload));
   }
 
   private bindSocket(): void {
     const onMessage = async (evt: unknown) => {
-      const data = typeof evt === 'object' && evt !== null && 'data' in (evt as Record<string, unknown>)
-        ? (evt as Record<string, unknown>).data
-        : evt;
+      const data =
+        typeof evt === "object" &&
+        evt !== null &&
+        "data" in (evt as Record<string, unknown>)
+          ? (evt as Record<string, unknown>).data
+          : evt;
       await this.handleMessage(data);
     };
-    const onClose = () => this.cleanupPending(new RpcError({ error: RpcErrors.INTERNAL_ERROR, message: 'Socket closed' }));
+    const onClose = () =>
+      this.cleanupPending(
+        new RpcError({
+          error: RpcErrors.INTERNAL_ERROR,
+          message: "Socket closed",
+        })
+      );
 
     const add = this.socket.addEventListener ?? this.socket.on;
     if (add) {
-      add.call(this.socket, 'message', onMessage);
-      add.call(this.socket, 'close', onClose);
-      add.call(this.socket, 'error', onClose);
+      add.call(this.socket, "message", onMessage);
+      add.call(this.socket, "close", onClose);
+      add.call(this.socket, "error", onClose);
       return;
     }
 
-    throw new Error('Socket does not support event subscription');
+    throw new Error("Socket does not support event subscription");
   }
 
   private async handleMessage(data: unknown): Promise<void> {
@@ -94,20 +132,26 @@ export class WsHandler<TState> {
       payload = await this.decode(data);
     } catch (err) {
       if (this.sendParseErrors) {
-        const rpcErr = err instanceof RpcError ? err : new RpcError({ error: RpcErrors.PARSE_ERROR, message: 'Parse error' });
+        const rpcErr =
+          err instanceof RpcError
+            ? err
+            : new RpcError({
+                error: RpcErrors.PARSE_ERROR,
+                message: "Parse error",
+              });
         this.sendError(null, rpcErr);
       }
       return;
     }
 
-    if ('result' in payload || 'error' in payload) {
+    if ("result" in payload || "error" in payload) {
       const pending = this.pending.get(payload.id);
       if (!pending) {
         this.defaultHandler?.(data);
         return;
       }
 
-      if ('result' in payload) {
+      if ("result" in payload) {
         pending.resolve(payload.result);
       } else {
         pending.reject(rpcErrorFromJsonRpc(payload.error));
@@ -118,7 +162,7 @@ export class WsHandler<TState> {
       return;
     }
 
-    if ('method' in payload) {
+    if ("method" in payload) {
       this.dispatchRequest(payload);
       return;
     }
@@ -128,7 +172,7 @@ export class WsHandler<TState> {
 
   private async dispatchRequest(payload: RpcRequestPayload): Promise<void> {
     const { id, method, params } = payload;
-    const isNotification = typeof id === 'undefined';
+    const isNotification = typeof id === "undefined";
     try {
       const result = await this.router.call(method, this.state, params);
       if (isNotification) return;
@@ -152,15 +196,18 @@ export class WsHandler<TState> {
       return this.codec.decode(data);
     }
 
-    if (typeof data === 'string') {
+    if (typeof data === "string") {
       return JSON.parse(data) as RpcPayload;
     }
 
     if (Buffer.isBuffer(data)) {
-      return JSON.parse(data.toString('utf-8')) as RpcPayload;
+      return JSON.parse(data.toString("utf-8")) as RpcPayload;
     }
 
-    throw new RpcError({ error: RpcErrors.PARSE_ERROR, message: 'Unable to decode payload' });
+    throw new RpcError({
+      error: RpcErrors.PARSE_ERROR,
+      message: "Unable to decode payload",
+    });
   }
 
   private generateId(): number {
@@ -178,7 +225,9 @@ export class WsHandler<TState> {
 
 export type WsTransportOptions<TState> = WsHandlerOptions<TState>;
 
-export class WsTransport<TState> implements RpcTransport<TState, [SocketLike, TState], WsHandler<TState>> {
+export class WsTransport<TState>
+  implements RpcTransport<TState, [SocketLike, TState], WsHandler<TState>>
+{
   private readonly handlerOptions?: WsTransportOptions<TState>;
 
   constructor(options?: WsTransportOptions<TState>) {
@@ -186,7 +235,11 @@ export class WsTransport<TState> implements RpcTransport<TState, [SocketLike, TS
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  newHandler(router: RpcRouter<TState, any>, socket: SocketLike, state: TState): WsHandler<TState> {
+  newHandler(
+    router: RpcRouter<TState, any>,
+    socket: SocketLike,
+    state: TState
+  ): WsHandler<TState> {
     return new WsHandler(router, socket, state, { ...this.handlerOptions });
   }
 }

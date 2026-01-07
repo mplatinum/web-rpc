@@ -1,4 +1,4 @@
-import { RpcError } from '../errors.js';
+import { RpcError } from "../errors.js";
 
 export type RpcId = string | number | null | undefined;
 
@@ -9,13 +9,13 @@ export type RpcRequestPayload = {
 };
 
 export type RpcSuccessPayload = {
-  jsonrpc?: '2.0';
+  jsonrpc?: "2.0";
   id: RpcId;
   result: unknown;
 };
 
 export type RpcErrorPayload = {
-  jsonrpc?: '2.0';
+  jsonrpc?: "2.0";
   id: RpcId;
   error: {
     code: number;
@@ -24,7 +24,10 @@ export type RpcErrorPayload = {
   };
 };
 
-export type RpcPayload = RpcRequestPayload | RpcSuccessPayload | RpcErrorPayload;
+export type RpcPayload =
+  | RpcRequestPayload
+  | RpcSuccessPayload
+  | RpcErrorPayload;
 
 export interface RpcCodec {
   contentType: string;
