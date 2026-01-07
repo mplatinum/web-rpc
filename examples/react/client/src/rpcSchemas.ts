@@ -29,9 +29,16 @@ export const ResponseSchemas = {
     user: z.string(),
   }),
   whoami: z.object({
-    name: z.string().nullable()
+    user: z.string().nullable()
+  })
+} as const;
+
+export const NotificationSchemas = {
+  "server-ready": z.object({
+    message: z.string()
   })
 } as const;
 
 export type RpcMethod = keyof typeof RequestSchemas;
 export type RpcResponse = z.infer<typeof ResponseSchemas[keyof typeof ResponseSchemas]>;
+export type RpcNotification = z.infer<typeof NotificationSchemas[keyof typeof NotificationSchemas]>;

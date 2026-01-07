@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MsgpackRpc } from '@mplatinum/web-rpc/client';
-import { RpcError } from '@mplatinum/web-rpc';
+import { RpcError, RpcPayload } from '@mplatinum/web-rpc';
 import { useRpcHttp, useRpcWebSocket } from '@mplatinum/react-web-rpc';
-import { RequestSchemas, ResponseSchemas, type RpcMethod, type RpcResponse } from './rpcSchemas';
+import { RequestSchemas, ResponseSchemas, type RpcMethod, type RpcResponse, type RpcNotification } from './rpcSchemas';
 
 type HistoryEntry = {
   type: 'http' | 'ws' | 'notify';
@@ -50,29 +50,35 @@ function App() {
   const [paramsInput, setParamsInput] = useState('{}');
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [lastHttpResult, setLastHttpResult] = useState<RpcResponse|null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
+
+
+  const appendHistory = (entry: Omit<HistoryEntry, 'at'>) => {
+    setHistory(prev => [{ ...entry, at: Date.now() }, ...prev.slice(0, 7)]);
+  };
 
   const http = useRpcHttp({
     endpoint: httpEndpoint,
     codec,
-    fetchImpl: (...args) => fetch(...args)
   });
+
+  const onNotification = (notif: RpcPayload) => {
+    appendHistory({ type: 'notify', method, payload: notif });
+  }
 
   const ws = useRpcWebSocket({
     url: wsUrl,
     codec,
     protocols: ['msgpack'],
     autoConnect: false,
-    storeNotifications: 10
+    onNotification
   });
 
-  const appendHistory = (entry: Omit<HistoryEntry, 'at'>) => {
-    setHistory(prev => [{ ...entry, at: Date.now() }, ...prev.slice(0, 7)]);
-  };
 
   useEffect(() => {
     async function firstPing() {
       const ping = {
-        message: 'ping', 
+        message: 'ping',
       }
       const result = await http.call('ping', ping, { schema: ResponseSchemas.ping });
       setLastHttpResult(result);
@@ -88,7 +94,7 @@ function App() {
         appendHistory({ type: 'notify', method, payload: params });
         return;
       }
-
+      setLoading(true);
       const result = await http.call(method, params, { schema: ResponseSchemas[method] });
       setLastHttpResult(result);
       appendHistory({ type: 'http', method, payload: result });
@@ -98,6 +104,7 @@ function App() {
       }
       console.error(err);
     }
+    setLoading(false);
   };
 
   const ensureWsConnected = async () => {
@@ -122,7 +129,6 @@ function App() {
       if(err instanceof Error || err instanceof RpcError) {
         alert(err.message);
       }
-      console.log(typeof err);
       console.error(err);
     }
   };
@@ -183,8 +189,8 @@ function App() {
           <div className="stack">
             <h3>HTTP</h3>
             <div className="inline">
-              <button onClick={() => void runHttp(false)} disabled={http.loading}>
-                {http.loading ? 'Calling…' : 'Call'}
+              <button onClick={() => void runHttp(false)} disabled={loading}>
+                {loading ? 'Calling…' : 'Call'}
               </button>
               <button className="ghost" onClick={() => void runHttp(true)}>
                 Notify

@@ -11,19 +11,23 @@ export type UseRpcHttpOptions = {
   getAuthToken?: () => string | Promise<string>;
 };
 
-export type RpcHttpState = {
-  loading: boolean;
+type HttpCallWithSchema<TSchema extends ZodType> = HttpCallOptions<TSchema> & { schema: TSchema };
+type HttpCall = {
+  <TSchema extends ZodType>(method: string, params: unknown, opts: HttpCallWithSchema<TSchema>): Promise<z.infer<TSchema>>;
+  (method: string, params: unknown, opts?: HttpCallOptions): Promise<unknown>;
 };
 
-const defaultState: RpcHttpState = { loading: false };
-const createDefaultState = (): RpcHttpState => ({ ...defaultState });
-
 export const useRpcHttp = (options: UseRpcHttpOptions) => {
-  const { endpoint, fetchImpl = fetch, defaultTimeoutMs, getAuthToken } = options;
+  const { endpoint, defaultTimeoutMs, getAuthToken } = options;
 
   const codec = useMemo(() => 
     options.codec ?? new JsonRpc(),
     [options.codec]
+  );
+
+  const fetchImpl = useMemo(() => 
+    options.fetchImpl ?? ((...args: Parameters<typeof fetch>) => fetch(...args)),
+    [options.fetchImpl]
   );
 
   const client = useMemo(
@@ -46,39 +50,16 @@ export const useRpcHttp = (options: UseRpcHttpOptions) => {
     []
   );
 
-  const [state, setState] = useState<RpcHttpState>(createDefaultState);
-
-  const setSafeState = useCallback(
-    (updater: (prev: RpcHttpState) => RpcHttpState) => {
-      if (!mountedRef.current) return;
-      setState(updater);
-    },
-    []
-  );
-
-  type HttpCallWithSchema<TSchema extends ZodType> = HttpCallOptions<TSchema> & { schema: TSchema };
-  type HttpCall = {
-    <TSchema extends ZodType>(method: string, params: unknown, opts: HttpCallWithSchema<TSchema>): Promise<z.infer<TSchema>>;
-    (method: string, params: unknown, opts?: HttpCallOptions): Promise<unknown>;
-  };
-
   const call = useCallback<HttpCall>(
     async (method: string, params: unknown, opts?: HttpCallOptions) => {
-      setSafeState(prev => ({ ...prev, loading: true }));
       try {
         const result = await client.call(method, params, opts as HttpCallOptions);
-        setSafeState(() => ({
-          loading: false,
-        }));
         return result;
       } catch (err) {
-        setSafeState(() => ({
-          loading: false,
-        }));
         throw err;
       }
     },
-    [client, setSafeState]
+    []
   );
 
   const notify = useCallback(
@@ -89,18 +70,11 @@ export const useRpcHttp = (options: UseRpcHttpOptions) => {
     ) => {
       await client.notify(method, params, opts);
     },
-    [client, setSafeState]
+    []
   );
 
-  const reset = useCallback(() => setState(createDefaultState), []);
 
-  return {
-    client,
-    call,
-    notify,
-    reset,
-    loading: state.loading
-  };
+  return { client, call, notify };
 };
 
 export type UseRpcHttp = ReturnType<typeof useRpcHttp>;

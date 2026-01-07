@@ -59,7 +59,6 @@ const isMsgpack = (req: IncomingMessage): boolean => {
 };
 
 app.use(express.raw({ type: isMsgpack }));
-app.use(express.json());
 app.post(RPC_PATH, router.newHandler('http'));
 
 const server = app.listen(PORT, () => {
