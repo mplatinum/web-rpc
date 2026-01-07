@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { JsonRpc, type RpcCodec } from '@mplatinum/web-rpc';
 import { RpcHttpClient, type HttpCallOptions, type HttpNotifyOptions } from '@mplatinum/web-rpc/client/http';
 import { type z, type ZodType } from 'zod';
@@ -52,12 +52,8 @@ export const useRpcHttp = (options: UseRpcHttpOptions) => {
 
   const call = useCallback<HttpCall>(
     async (method: string, params: unknown, opts?: HttpCallOptions) => {
-      try {
-        const result = await client.call(method, params, opts as HttpCallOptions);
-        return result;
-      } catch (err) {
-        throw err;
-      }
+      const result = await client.call(method, params, opts as HttpCallOptions);
+      return result;
     },
     []
   );
