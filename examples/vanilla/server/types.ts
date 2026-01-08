@@ -47,7 +47,7 @@ export const ResponseSchemas = {
     user: z.string(),
   }),
   whoami: z.object({
-    name: z.string().nullable(),
+    user: z.string().nullable(),
   }),
 } as const;
 
