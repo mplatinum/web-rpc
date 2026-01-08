@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 export const RequestSchemas = {
   ping: z.unknown().optional(),
@@ -7,7 +7,7 @@ export const RequestSchemas = {
     b: z.number(),
   }),
   echo: z.unknown(),
-  "set-user": z.object({
+  'set-user': z.object({
     name: z.string().trim().min(1),
   }),
   whoami: z.unknown().optional(),
@@ -23,9 +23,9 @@ export const ResponseSchemas = {
   }),
   echo: z.object({
     received: z.unknown(),
-    via: z.literal("ws").or(z.literal("http")),
+    via: z.literal('ws').or(z.literal('http')),
   }),
-  "set-user": z.object({
+  'set-user': z.object({
     user: z.string(),
   }),
   whoami: z.object({
@@ -34,7 +34,7 @@ export const ResponseSchemas = {
 } as const;
 
 export const NotificationSchemas = {
-  "server-ready": z.object({
+  'server-ready': z.object({
     message: z.string(),
   }),
 } as const;

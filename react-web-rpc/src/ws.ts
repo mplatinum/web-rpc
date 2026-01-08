@@ -68,7 +68,7 @@ export const useRpcWebSocket = <
   const {
     url,
     protocol,
-    autoConnect = true,
+    autoConnect,
     defaultTimeoutMs,
     onNotification,
     notificationHandlers,

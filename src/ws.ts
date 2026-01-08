@@ -3,15 +3,15 @@ import type {
   RpcId,
   RpcPayload,
   RpcRequestPayload,
-} from "./codec.js";
+} from './codec.js';
 import {
   RpcError,
   RpcErrors,
   rpcErrorFromJsonRpc,
   toRpcError,
-} from "./errors.js";
-import type { RpcRouter, RpcTransport } from "./router.js";
-import type { PendingServerCall, ServerCallOptions } from "./transport.js";
+} from './errors.js';
+import type { RpcRouter, RpcTransport } from './router.js';
+import type { PendingServerCall, ServerCallOptions } from './transport.js';
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export type WsHandlerOptions<TState> = {
@@ -24,11 +24,11 @@ export type SocketLike = {
   send(data: unknown): void;
   close(code?: number, reason?: string): void;
   on?(
-    event: "message" | "close" | "error",
+    event: 'message' | 'close' | 'error',
     listener: (...args: unknown[]) => void
   ): void;
   addEventListener?(
-    event: "message" | "close" | "error",
+    event: 'message' | 'close' | 'error',
     listener: (...args: unknown[]) => void
   ): void;
 };
@@ -100,9 +100,9 @@ export class WsHandler<TState> {
   private bindSocket(): void {
     const onMessage = async (evt: unknown) => {
       const data =
-        typeof evt === "object" &&
+        typeof evt === 'object' &&
         evt !== null &&
-        "data" in (evt as Record<string, unknown>)
+        'data' in (evt as Record<string, unknown>)
           ? (evt as Record<string, unknown>).data
           : evt;
       await this.handleMessage(data);
@@ -111,19 +111,19 @@ export class WsHandler<TState> {
       this.cleanupPending(
         new RpcError({
           error: RpcErrors.INTERNAL_ERROR,
-          message: "Socket closed",
+          message: 'Socket closed',
         })
       );
 
     const add = this.socket.addEventListener ?? this.socket.on;
     if (add) {
-      add.call(this.socket, "message", onMessage);
-      add.call(this.socket, "close", onClose);
-      add.call(this.socket, "error", onClose);
+      add.call(this.socket, 'message', onMessage);
+      add.call(this.socket, 'close', onClose);
+      add.call(this.socket, 'error', onClose);
       return;
     }
 
-    throw new Error("Socket does not support event subscription");
+    throw new Error('Socket does not support event subscription');
   }
 
   private async handleMessage(data: unknown): Promise<void> {
@@ -137,21 +137,21 @@ export class WsHandler<TState> {
             ? err
             : new RpcError({
                 error: RpcErrors.PARSE_ERROR,
-                message: "Parse error",
+                message: 'Parse error',
               });
         this.sendError(null, rpcErr);
       }
       return;
     }
 
-    if ("result" in payload || "error" in payload) {
+    if ('result' in payload || 'error' in payload) {
       const pending = this.pending.get(payload.id);
       if (!pending) {
         this.defaultHandler?.(data);
         return;
       }
 
-      if ("result" in payload) {
+      if ('result' in payload) {
         pending.resolve(payload.result);
       } else {
         pending.reject(rpcErrorFromJsonRpc(payload.error));
@@ -162,7 +162,7 @@ export class WsHandler<TState> {
       return;
     }
 
-    if ("method" in payload) {
+    if ('method' in payload) {
       this.dispatchRequest(payload);
       return;
     }
@@ -172,7 +172,7 @@ export class WsHandler<TState> {
 
   private async dispatchRequest(payload: RpcRequestPayload): Promise<void> {
     const { id, method, params } = payload;
-    const isNotification = typeof id === "undefined";
+    const isNotification = typeof id === 'undefined';
     try {
       const result = await this.router.call(method, this.state, params);
       if (isNotification) return;
@@ -196,17 +196,17 @@ export class WsHandler<TState> {
       return this.codec.decode(data);
     }
 
-    if (typeof data === "string") {
+    if (typeof data === 'string') {
       return JSON.parse(data) as RpcPayload;
     }
 
     if (Buffer.isBuffer(data)) {
-      return JSON.parse(data.toString("utf-8")) as RpcPayload;
+      return JSON.parse(data.toString('utf-8')) as RpcPayload;
     }
 
     throw new RpcError({
       error: RpcErrors.PARSE_ERROR,
-      message: "Unable to decode payload",
+      message: 'Unable to decode payload',
     });
   }
 

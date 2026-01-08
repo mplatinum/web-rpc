@@ -1,10 +1,10 @@
-import assert from "node:assert/strict";
-import test from "node:test";
-import { z } from "zod";
-import { JsonRpc } from "../codec.js";
-import { JsonRpcErrorCodes, RpcError, RpcErrors } from "../errors.js";
-import { RpcRouter } from "../router.js";
-import { WsHandler } from "../ws.js";
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { z } from 'zod';
+import { JsonRpc } from '../codec.js';
+import { JsonRpcErrorCodes, RpcError, RpcErrors } from '../errors.js';
+import { RpcRouter } from '../router.js';
+import { WsHandler } from '../ws.js';
 
 type MessageHandler = (data: unknown) => void;
 type CloseHandler = (code?: number, reason?: string) => void;
@@ -21,18 +21,18 @@ class MockSocket {
   readonly readyState = 1;
 
   on(
-    event: "message" | "close" | "error",
+    event: 'message' | 'close' | 'error',
     listener: MessageHandler | CloseHandler | ((err: unknown) => void)
   ): void {
-    if (event === "message")
+    if (event === 'message')
       this.messageHandlers.push(listener as MessageHandler);
-    if (event === "close") this.closeHandlers.push(listener as CloseHandler);
-    if (event === "error")
+    if (event === 'close') this.closeHandlers.push(listener as CloseHandler);
+    if (event === 'error')
       this.errorHandlers.push(listener as (err: unknown) => void);
   }
 
   addEventListener(
-    event: "message" | "close" | "error",
+    event: 'message' | 'close' | 'error',
     listener: MessageHandler | CloseHandler | ((err: unknown) => void)
   ): void {
     this.on(event, listener);
@@ -60,11 +60,11 @@ class MockSocket {
   }
 }
 
-test("dispatches incoming request and replies with result", async () => {
+test('dispatches incoming request and replies with result', async () => {
   const codec = new JsonRpc();
   const router = new RpcRouter({ codec });
   router.on(
-    "echo",
+    'echo',
     z.object({
       value: z.number(),
     }),
@@ -75,7 +75,7 @@ test("dispatches incoming request and replies with result", async () => {
   new WsHandler(router, socket, {});
 
   socket.emitMessage(
-    await codec.encodeRequest({ id: 1, method: "echo", params: { value: 1 } })
+    await codec.encodeRequest({ id: 1, method: 'echo', params: { value: 1 } })
   );
   await tick();
 
@@ -85,125 +85,125 @@ test("dispatches incoming request and replies with result", async () => {
   assert.deepEqual(payload.result, { value: 1 });
 });
 
-test("ignores notifications by not responding", async () => {
+test('ignores notifications by not responding', async () => {
   const codec = new JsonRpc();
   const router = new RpcRouter({ codec });
   router.on(
-    "notify",
+    'notify',
     z.object({
       value: z.number(),
     }),
-    () => "ok"
+    () => 'ok'
   );
 
   const socket = new MockSocket();
   new WsHandler(router, socket, {});
 
   socket.emitMessage(
-    await codec.encodeRequest({ method: "notify", params: { value: 1 } })
+    await codec.encodeRequest({ method: 'notify', params: { value: 1 } })
   );
   await tick();
 
   assert.equal(socket.sent.length, 0);
 });
 
-test("sends encoded RpcError when router throws", async () => {
+test('sends encoded RpcError when router throws', async () => {
   const codec = new JsonRpc();
   const router = new RpcRouter({ codec });
-  router.on("fail", z.void(), () => {
-    throw new RpcError({ error: RpcErrors.INVALID_REQUEST, message: "bad" });
+  router.on('fail', z.void(), () => {
+    throw new RpcError({ error: RpcErrors.INVALID_REQUEST, message: 'bad' });
   });
 
   const socket = new MockSocket();
   new WsHandler(router, socket, {});
 
-  socket.emitMessage(await codec.encodeRequest({ id: 2, method: "fail" }));
+  socket.emitMessage(await codec.encodeRequest({ id: 2, method: 'fail' }));
   await tick();
 
   const payload = JSON.parse(String(socket.sent[0]));
   assert.equal(payload.id, 2);
-  assert.ok("error" in payload);
+  assert.ok('error' in payload);
   assert.equal(payload.error.code, -32600);
 });
 
-test("preserves non-RpcError messages when sending errors", async () => {
+test('preserves non-RpcError messages when sending errors', async () => {
   const codec = new JsonRpc();
   const router = new RpcRouter({ codec });
-  router.on("fail", z.void(), () => {
-    throw new Error("boom");
+  router.on('fail', z.void(), () => {
+    throw new Error('boom');
   });
 
   const socket = new MockSocket();
   new WsHandler(router, socket, {});
 
-  socket.emitMessage(await codec.encodeRequest({ id: 3, method: "fail" }));
+  socket.emitMessage(await codec.encodeRequest({ id: 3, method: 'fail' }));
   await tick();
 
   const payload = JSON.parse(String(socket.sent[0]));
   assert.equal(payload.error.code, JsonRpcErrorCodes[RpcErrors.INTERNAL_ERROR]);
-  assert.equal(payload.error.message, "boom");
+  assert.equal(payload.error.message, 'boom');
 });
 
-test("ignores parse errors by default", async () => {
+test('ignores parse errors by default', async () => {
   const codec = new JsonRpc();
   const router = new RpcRouter({ codec });
   const socket = new MockSocket();
 
   new WsHandler(router, socket, {});
-  socket.emitMessage(Buffer.from("not json"));
+  socket.emitMessage(Buffer.from('not json'));
   await tick();
 
   assert.equal(socket.sent.length, 0);
   assert.equal(socket.closed, undefined);
 });
 
-test("sends error on parse error when configured", async () => {
+test('sends error on parse error when configured', async () => {
   const codec = new JsonRpc();
   const router = new RpcRouter({ codec });
   const socket = new MockSocket();
 
   new WsHandler(router, socket, {}, { sendParseErrors: true });
-  socket.emitMessage(Buffer.from("not json"));
+  socket.emitMessage(Buffer.from('not json'));
   await tick();
 
   assert.equal(socket.sent.length, 1);
   const payload = JSON.parse(String(socket.sent[0]));
-  assert.ok("error" in payload);
+  assert.ok('error' in payload);
   assert.equal(socket.closed, undefined);
 });
 
-test("resolves server-initiated call responses", async () => {
+test('resolves server-initiated call responses', async () => {
   const codec = new JsonRpc();
   const router = new RpcRouter({ codec });
   const socket = new MockSocket();
 
   const handler = new WsHandler(router, socket, {});
-  const pending = handler.callClient("ping", { foo: "bar" });
+  const pending = handler.callClient('ping', { foo: 'bar' });
   await tick();
 
   assert.equal(socket.sent.length, 1);
   const requestPayload = JSON.parse(String(socket.sent[0]));
-  assert.equal(requestPayload.method, "ping");
+  assert.equal(requestPayload.method, 'ping');
 
-  socket.emitMessage(await codec.encodeResponse(requestPayload.id, "pong"));
+  socket.emitMessage(await codec.encodeResponse(requestPayload.id, 'pong'));
   const result = await pending;
-  assert.equal(result, "pong");
+  assert.equal(result, 'pong');
 });
 
-test("rejects server-initiated call errors", async () => {
+test('rejects server-initiated call errors', async () => {
   const codec = new JsonRpc();
   const router = new RpcRouter({ codec });
   const socket = new MockSocket();
   const handler = new WsHandler(router, socket, {});
 
-  const pending = handler.callClient("ping", {});
+  const pending = handler.callClient('ping', {});
   await tick();
   const req = JSON.parse(String(socket.sent[0]));
 
   socket.emitMessage(
     await codec.encodeError(
       req.id,
-      new RpcError({ error: RpcErrors.UNAUTHORIZED, message: "nope" })
+      new RpcError({ error: RpcErrors.UNAUTHORIZED, message: 'nope' })
     )
   );
 
@@ -214,7 +214,7 @@ test("rejects server-initiated call errors", async () => {
   );
 });
 
-test("times out pending server call", async () => {
+test('times out pending server call', async () => {
   const codec = new JsonRpc();
   const router = new RpcRouter({ codec });
   const socket = new MockSocket();
@@ -226,13 +226,13 @@ test("times out pending server call", async () => {
   );
 
   await assert.rejects(
-    () => handler.callClient("slow", {}, { timeoutMs: 5 }),
+    () => handler.callClient('slow', {}, { timeoutMs: 5 }),
     (err: unknown) =>
-      err instanceof Error && err.message.includes("timed out after 5ms")
+      err instanceof Error && err.message.includes('timed out after 5ms')
   );
 });
 
-test("default handler receives unmatched responses", async () => {
+test('default handler receives unmatched responses', async () => {
   const codec = new JsonRpc();
   const router = new RpcRouter({ codec });
   const socket = new MockSocket();
@@ -245,18 +245,18 @@ test("default handler receives unmatched responses", async () => {
   assert.equal(seen.length, 1);
 });
 
-test("rejects pending calls when socket closes", async () => {
+test('rejects pending calls when socket closes', async () => {
   const codec = new JsonRpc();
   const router = new RpcRouter({ codec });
   const socket = new MockSocket();
   const handler = new WsHandler(router, socket, {});
 
-  const pending = handler.callClient("ping", {});
+  const pending = handler.callClient('ping', {});
   await tick();
   socket.emitClose();
 
   await assert.rejects(
     () => pending,
-    (err: unknown) => err instanceof RpcError && err.message === "Socket closed"
+    (err: unknown) => err instanceof RpcError && err.message === 'Socket closed'
   );
 });

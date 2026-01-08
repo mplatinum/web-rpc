@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import type { Request, Response } from "express";
-import { RpcCodec, RpcId, RpcPayload } from "./codec.js";
-import { RpcRouter, type RpcTransport } from "./router.js";
-import { RpcError, RpcErrors, toRpcError } from "./errors.js";
-import { mapErrorToHttpStatus } from "./codec.js";
-import type { RequestHandler } from "express";
+import type { Request, Response } from 'express';
+import { RpcCodec, RpcId, RpcPayload } from './codec.js';
+import { RpcRouter, type RpcTransport } from './router.js';
+import { RpcError, RpcErrors, toRpcError } from './errors.js';
+import { mapErrorToHttpStatus } from './codec.js';
+import type { RequestHandler } from 'express';
 
 export type ExpressHandlerOptions = {
   router: RpcRouter<any>;
@@ -14,8 +14,8 @@ export type ExpressHandlerOptions = {
 };
 
 const isValidId = (id: unknown): id is RpcId =>
-  typeof id === "string" ||
-  typeof id === "number" ||
+  typeof id === 'string' ||
+  typeof id === 'number' ||
   id === null ||
   id === undefined;
 
@@ -36,10 +36,10 @@ export class ExpressHandler {
   }
 
   handler = async (req: Request, res: Response): Promise<void> => {
-    if (req.method !== "POST") {
+    if (req.method !== 'POST') {
       const err = new RpcError({
         error: RpcErrors.METHOD_NOT_FOUND,
-        message: "Method not allowed",
+        message: 'Method not allowed',
       });
       const encoded = await this.codec.encodeError(null, err);
       res
@@ -57,38 +57,38 @@ export class ExpressHandler {
     } catch (err) {
       await this.sendError(
         res,
-        buildParseError((err as Error).message || "Invalid request body"),
+        buildParseError((err as Error).message || 'Invalid request body'),
         null
       );
       return;
     }
 
     if (!payload) {
-      await this.sendError(res, buildParseError("Body is required"), null);
+      await this.sendError(res, buildParseError('Body is required'), null);
       return;
     }
 
     const { id, method, params } = payload as Record<string, unknown>;
 
-    if (!isValidId(id) || typeof method !== "string") {
+    if (!isValidId(id) || typeof method !== 'string') {
       await this.sendError(
         res,
         new RpcError({
           error: RpcErrors.INVALID_REQUEST,
-          message: "Invalid request",
+          message: 'Invalid request',
         }),
         null
       );
       return;
     }
 
-    const isNotification = typeof id === "undefined";
+    const isNotification = typeof id === 'undefined';
     if (isNotification && !this.allowNotifications) {
       await this.sendError(
         res,
         new RpcError({
           error: RpcErrors.INVALID_REQUEST,
-          message: "Notifications disabled",
+          message: 'Notifications disabled',
         }),
         null
       );
@@ -104,7 +104,7 @@ export class ExpressHandler {
           ? err
           : new RpcError({
               error: RpcErrors.INTERNAL_ERROR,
-              message: "Failed to create state",
+              message: 'Failed to create state',
             });
       await this.sendError(res, wrapped, id ?? null);
       return;
@@ -140,9 +140,9 @@ export class ExpressHandler {
   private async decodePayload(body: unknown): Promise<RpcPayload | undefined> {
     if (!body) return undefined;
 
-    if (body && typeof body === "object") {
+    if (body && typeof body === 'object') {
       const obj = body as Record<string, unknown>;
-      if ("method" in obj || "result" in obj || "error" in obj) {
+      if ('method' in obj || 'result' in obj || 'error' in obj) {
         return obj as RpcPayload;
       }
     }
@@ -184,34 +184,34 @@ export class ExpressTransport<TState = unknown>
 }
 
 const readRawBody = (req: Request): Promise<Buffer | undefined> => {
-  if (typeof req.on !== "function") return Promise.resolve(undefined);
+  if (typeof req.on !== 'function') return Promise.resolve(undefined);
 
   return new Promise((resolve) => {
     const chunks: Buffer[] = [];
-    req.on("data", (chunk) =>
-      chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk)
+    req.on('data', (chunk) =>
+      chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk)
     );
-    req.on("end", () => {
+    req.on('end', () => {
       if (!chunks.length) {
         resolve(undefined);
         return;
       }
       resolve(Buffer.concat(chunks));
     });
-    req.on("error", () => resolve(undefined));
+    req.on('error', () => resolve(undefined));
   });
 };
 
 const readBody = async (req: Request): Promise<unknown> => {
-  if (typeof req.body !== "undefined") return req.body;
-  const contentType = (req.headers?.["content-type"] || "")
+  if (typeof req.body !== 'undefined') return req.body;
+  const contentType = (req.headers?.['content-type'] || '')
     .toString()
     .toLowerCase();
   const raw = await readRawBody(req);
   if (!raw) return undefined;
-  if (contentType.startsWith("application/json")) {
+  if (contentType.startsWith('application/json')) {
     try {
-      return JSON.parse(raw.toString("utf-8"));
+      return JSON.parse(raw.toString('utf-8'));
     } catch {
       return raw;
     }
@@ -220,7 +220,7 @@ const readBody = async (req: Request): Promise<unknown> => {
 };
 
 const normalizeBody = (body: unknown): unknown => {
-  if (typeof body === "string") return body;
+  if (typeof body === 'string') return body;
   if (Buffer.isBuffer(body)) return body;
   if (body instanceof Uint8Array) return Buffer.from(body);
   return body;

@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
-import { JsonRpc, type RpcCodec } from "@mplatinum/web-rpc";
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { JsonRpc, type RpcCodec } from '@mplatinum/web-rpc';
 import {
   RpcHttpClient,
   type HttpCallOptions,
   type HttpNotifyOptions,
-} from "@mplatinum/web-rpc/client/http";
-import { type z, type ZodType } from "zod";
+} from '@mplatinum/web-rpc/client/http';
+import { type z, type ZodType } from 'zod';
 
 export type UseRpcHttpOptions = {
   endpoint: string;

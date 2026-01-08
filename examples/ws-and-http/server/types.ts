@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 export const NoParams = z.unknown().optional();
 export const PingMessage = NoParams;
@@ -15,7 +15,7 @@ export const RequestSchemas = {
   ping: PingMessage,
   sum: SumMessage,
   echo: EchoMessage,
-  "set-user": SetUserMessage,
+  'set-user': SetUserMessage,
   whoami: NoParams,
 } as const;
 
@@ -26,8 +26,8 @@ export type RpcParams = {
 export type RpcResponses = {
   ping: { message: string; at: string };
   sum: { total: number };
-  echo: { received: unknown; via: "http" | "ws" };
-  "set-user": { user: string };
+  echo: { received: unknown; via: 'http' | 'ws' };
+  'set-user': { user: string };
   whoami: { user: string | null };
 };
 
@@ -41,9 +41,9 @@ export const ResponseSchemas = {
   }),
   echo: z.object({
     received: z.unknown(),
-    via: z.literal("ws").or(z.literal("http")),
+    via: z.literal('ws').or(z.literal('http')),
   }),
-  "set-user": z.object({
+  'set-user': z.object({
     user: z.string(),
   }),
   whoami: z.object({
@@ -52,7 +52,7 @@ export const ResponseSchemas = {
 } as const;
 
 export const NotificationSchemas = {
-  "server-ready": z.object({
+  'server-ready': z.object({
     message: z.string(),
   }),
 } as const;

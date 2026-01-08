@@ -1,26 +1,26 @@
-import { RpcError, RpcErrors } from "../errors.js";
-import { RpcCodec, RpcPayload, RpcRequestPayload, RpcId } from "./types.js";
+import { RpcError, RpcErrors } from '../errors.js';
+import { RpcCodec, RpcPayload, RpcRequestPayload, RpcId } from './types.js';
 import {
   rpcErrorToJsonRpc,
   unwrapDataContainer,
   toUint8Array,
   utf8FromBytes,
-} from "./utils.js";
+} from './utils.js';
 
 export class JsonRpc implements RpcCodec {
-  public readonly contentType = "application/json";
+  public readonly contentType = 'application/json';
 
   async encodeRequest(data: RpcRequestPayload): Promise<string> {
-    return JSON.stringify({ jsonrpc: "2.0", ...data });
+    return JSON.stringify({ jsonrpc: '2.0', ...data });
   }
 
   async encodeResponse(id: RpcId, data: unknown): Promise<string> {
-    return JSON.stringify({ jsonrpc: "2.0", id, result: data });
+    return JSON.stringify({ jsonrpc: '2.0', id, result: data });
   }
 
   async encodeError(id: RpcId, error: RpcError): Promise<string> {
     return JSON.stringify({
-      jsonrpc: "2.0",
+      jsonrpc: '2.0',
       id,
       error: rpcErrorToJsonRpc(error),
     });
@@ -32,12 +32,12 @@ export class JsonRpc implements RpcCodec {
       return this.decode(unwrapped);
     }
 
-    if (typeof unwrapped === "string")
+    if (typeof unwrapped === 'string')
       return JSON.parse(unwrapped) as RpcPayload;
 
-    if (unwrapped && typeof unwrapped === "object") {
+    if (unwrapped && typeof unwrapped === 'object') {
       const obj = unwrapped as Record<string, unknown>;
-      if ("jsonrpc" in obj) return obj as RpcPayload;
+      if ('jsonrpc' in obj) return obj as RpcPayload;
     }
 
     const bytes = toUint8Array(unwrapped);
@@ -47,7 +47,7 @@ export class JsonRpc implements RpcCodec {
 
     throw new RpcError({
       error: RpcErrors.PARSE_ERROR,
-      message: "Unsupported payload type for JSON codec",
+      message: 'Unsupported payload type for JSON codec',
     });
   }
 }

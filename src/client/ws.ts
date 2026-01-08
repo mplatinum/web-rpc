@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { type z, type ZodType } from "zod";
-import { RpcId, RpcPayload, RpcRequestPayload } from "../codec.js";
-import { RpcError, RpcErrors, rpcErrorFromJsonRpc } from "../errors.js";
-import { BrowserCodec, JsonRpc } from "./codecs.js";
+import { type z, type ZodType } from 'zod';
+import { RpcId, RpcPayload, RpcRequestPayload } from '../codec.js';
+import { RpcError, RpcErrors, rpcErrorFromJsonRpc } from '../errors.js';
+import { BrowserCodec, JsonRpc } from './codecs.js';
 
 type Pending = {
   resolve: (value: any) => void;
@@ -18,15 +18,15 @@ type WebSocketLike = {
   send(data: unknown): void;
   close(code?: number, reason?: string): void;
   addEventListener(
-    event: "open" | "close" | "error" | "message",
+    event: 'open' | 'close' | 'error' | 'message',
     listener: (...args: any[]) => void
   ): void;
   on?(
-    event: "open" | "close" | "error" | "message",
+    event: 'open' | 'close' | 'error' | 'message',
     listener: (...args: any[]) => void
   ): void;
   removeEventListener?: (
-    event: "open" | "close" | "error" | "message",
+    event: 'open' | 'close' | 'error' | 'message',
     listener: (...args: any[]) => void
   ) => void;
 };
@@ -71,7 +71,7 @@ export class RpcWebsocketClient {
   >;
   private notificationFallback?: (payload: RpcPayload) => void | Promise<void>;
 
-  public onStateChange?: (state: "open" | "closed" | "error") => void;
+  public onStateChange?: (state: 'open' | 'closed' | 'error') => void;
   public onError?: (err: Error) => void;
 
   constructor(socket: WebSocketLike, options: RpcClientOptions = {}) {
@@ -79,8 +79,8 @@ export class RpcWebsocketClient {
     this.codec = options.codec ?? new JsonRpc();
     this.defaultTimeoutMs = options.defaultTimeoutMs ?? 4000;
 
-    if ("binaryType" in socket) {
-      this.socket.binaryType = "arraybuffer";
+    if ('binaryType' in socket) {
+      this.socket.binaryType = 'arraybuffer';
     }
     this.bindSocket();
   }
@@ -88,42 +88,42 @@ export class RpcWebsocketClient {
   /* Used for tests */
   connect(): Promise<void> {
     if (this.socket.readyState === 1) {
-      this.setState("open");
+      this.setState('open');
       return Promise.resolve();
     }
 
     if (this.socket.readyState === 2 || this.socket.readyState === 3) {
-      return Promise.reject(new Error("WebSocket is closed"));
+      return Promise.reject(new Error('WebSocket is closed'));
     }
 
     return new Promise((resolve, reject) => {
       const onOpen = () => {
         cleanup();
-        this.setState("open");
+        this.setState('open');
         resolve();
       };
 
       const onError = (err: unknown) => {
         cleanup();
-        this.setState("error");
+        this.setState('error');
         reject(err);
       };
 
       const onClose = () => {
         cleanup();
-        this.setState("closed");
-        reject(new Error("WebSocket closed before opening"));
+        this.setState('closed');
+        reject(new Error('WebSocket closed before opening'));
       };
 
       const cleanup = () => {
-        this.socket.removeEventListener?.("open", onOpen);
-        this.socket.removeEventListener?.("error", onError);
-        this.socket.removeEventListener?.("close", onClose);
+        this.socket.removeEventListener?.('open', onOpen);
+        this.socket.removeEventListener?.('error', onError);
+        this.socket.removeEventListener?.('close', onClose);
       };
 
-      this.socket.addEventListener("open", onOpen);
-      this.socket.addEventListener("error", onError);
-      this.socket.addEventListener("close", onClose);
+      this.socket.addEventListener('open', onOpen);
+      this.socket.addEventListener('error', onError);
+      this.socket.addEventListener('close', onClose);
     });
   }
 
@@ -147,7 +147,7 @@ export class RpcWebsocketClient {
     opts: CallOptions = {}
   ): Promise<unknown> {
     if (!this.isOpen()) {
-      return Promise.reject(new Error("WebSocket is not connected"));
+      return Promise.reject(new Error('WebSocket is not connected'));
     }
 
     const id = this.nextId++;
@@ -178,7 +178,7 @@ export class RpcWebsocketClient {
   }
 
   notify(method: string, params: unknown): Promise<void> {
-    if (!this.isOpen()) throw new Error("WebSocket is not connected");
+    if (!this.isOpen()) throw new Error('WebSocket is not connected');
     return this.send({ method, params });
   }
 
@@ -192,7 +192,7 @@ export class RpcWebsocketClient {
       | ((payload: RpcPayload) => void | Promise<void>)
   ): void {
     // Simple callback mode (backward compatible)
-    if (typeof configOrCallback === "function") {
+    if (typeof configOrCallback === 'function') {
       this.notificationFallback = configOrCallback;
       this.notificationHandlers = undefined;
       return;
@@ -225,35 +225,35 @@ export class RpcWebsocketClient {
     };
 
     const onClose = () => {
-      this.setState("closed");
-      this.rejectPending(new Error("Socket closed"));
+      this.setState('closed');
+      this.rejectPending(new Error('Socket closed'));
     };
 
     const onError = (err: Error) => {
-      this.setState("error");
+      this.setState('error');
       this.onError?.(err);
     };
 
-    if (typeof this.socket.addEventListener === "function") {
-      this.socket.addEventListener("message", onMessage);
-      this.socket.addEventListener("close", onClose);
-      this.socket.addEventListener("error", onError);
+    if (typeof this.socket.addEventListener === 'function') {
+      this.socket.addEventListener('message', onMessage);
+      this.socket.addEventListener('close', onClose);
+      this.socket.addEventListener('error', onError);
       return;
     }
 
-    if (typeof this.socket.on === "function") {
-      this.socket.on("message", onMessage);
-      this.socket.on("close", onClose);
-      this.socket.on("error", onError);
+    if (typeof this.socket.on === 'function') {
+      this.socket.on('message', onMessage);
+      this.socket.on('close', onClose);
+      this.socket.on('error', onError);
       return;
     }
 
-    throw new Error("Socket does not support event subscription");
+    throw new Error('Socket does not support event subscription');
   }
 
   private async send(payload: RpcRequestPayload): Promise<void> {
     if (!this.isOpen()) {
-      throw new Error("WebSocket is not connected");
+      throw new Error('WebSocket is not connected');
     }
     const encoded = await this.codec.encodeRequest(payload);
     this.socket.send(encoded);
@@ -263,11 +263,11 @@ export class RpcWebsocketClient {
     let payload: RpcPayload;
     try {
       const withData =
-        raw && typeof raw === "object" && "data" in (raw as any)
+        raw && typeof raw === 'object' && 'data' in (raw as any)
           ? (raw as any).data
           : raw;
       const normalized =
-        typeof Blob !== "undefined" && withData instanceof Blob
+        typeof Blob !== 'undefined' && withData instanceof Blob
           ? await withData.arrayBuffer()
           : (withData as unknown);
 
@@ -277,17 +277,17 @@ export class RpcWebsocketClient {
       return;
     }
 
-    if (payload && typeof payload === "object") {
-      if ("result" in payload || "error" in payload) {
+    if (payload && typeof payload === 'object') {
+      if ('result' in payload || 'error' in payload) {
         const pending = this.pending.get(payload.id);
         if (!pending) {
-          if ("error" in payload) {
+          if ('error' in payload) {
             this.onError?.(rpcErrorFromJsonRpc(payload.error));
           }
           return;
         }
 
-        if ("result" in payload) {
+        if ('result' in payload) {
           try {
             const validated = this.validateWithSchema(
               pending.schema,
@@ -306,12 +306,12 @@ export class RpcWebsocketClient {
         return;
       }
 
-      if ("code" in payload && "message" in payload) {
+      if ('code' in payload && 'message' in payload) {
         this.onError?.(rpcErrorFromJsonRpc(payload as any));
         return;
       }
 
-      if ("method" in payload) {
+      if ('method' in payload) {
         const notificationPayload = payload as RpcRequestPayload;
         const method = notificationPayload.method;
 
@@ -346,7 +346,7 @@ export class RpcWebsocketClient {
     }
   }
 
-  private setState(state: "open" | "closed" | "error"): void {
+  private setState(state: 'open' | 'closed' | 'error'): void {
     this.onStateChange?.(state);
   }
 

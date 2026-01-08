@@ -1,16 +1,16 @@
-import { RpcCodec, RpcId, RpcPayload, RpcRequestPayload } from "./codec.js";
+import { RpcCodec, RpcId, RpcPayload, RpcRequestPayload } from './codec.js';
 import {
   RpcError,
   RpcErrors,
   rpcErrorFromJsonRpc,
   toRpcError,
-} from "./errors.js";
-import { RpcRouter } from "./router.js";
+} from './errors.js';
+import { RpcRouter } from './router.js';
 import type {
   PendingServerCall,
   ServerCallOptions,
   StatefulTransport,
-} from "./transport.js";
+} from './transport.js';
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export type WebTransportHandlerOptions<TState> = {
@@ -44,7 +44,7 @@ export class WebTransportHandler<TState> {
       this.rejectPending(
         new RpcError({
           error: RpcErrors.INTERNAL_ERROR,
-          message: "Transport closed",
+          message: 'Transport closed',
         })
       )
     );
@@ -95,18 +95,18 @@ export class WebTransportHandler<TState> {
             ? err
             : new RpcError({
                 error: RpcErrors.PARSE_ERROR,
-                message: "Parse error",
+                message: 'Parse error',
               })
         )
       );
       return;
     }
 
-    if ("result" in payload || "error" in payload) {
+    if ('result' in payload || 'error' in payload) {
       const pending = this.pending.get(payload.id);
       if (!pending) return;
 
-      if ("result" in payload) {
+      if ('result' in payload) {
         pending.resolve(payload.result);
       } else {
         pending.reject(rpcErrorFromJsonRpc(payload.error));
@@ -117,9 +117,9 @@ export class WebTransportHandler<TState> {
       return;
     }
 
-    if ("method" in payload) {
+    if ('method' in payload) {
       const { id, method, params } = payload;
-      const isNotification = typeof id === "undefined";
+      const isNotification = typeof id === 'undefined';
       try {
         const result = await this.router.call(method, this.state, params);
         if (!isNotification) {
@@ -139,12 +139,12 @@ export class WebTransportHandler<TState> {
 
   private async decode(data: unknown): Promise<RpcPayload> {
     if (this.codec.decode) return await this.codec.decode(data);
-    if (typeof data === "string") return JSON.parse(data) as RpcPayload;
-    if (typeof Buffer !== "undefined" && Buffer.isBuffer(data))
-      return JSON.parse(data.toString("utf-8")) as RpcPayload;
+    if (typeof data === 'string') return JSON.parse(data) as RpcPayload;
+    if (typeof Buffer !== 'undefined' && Buffer.isBuffer(data))
+      return JSON.parse(data.toString('utf-8')) as RpcPayload;
     throw new RpcError({
       error: RpcErrors.PARSE_ERROR,
-      message: "Unsupported payload",
+      message: 'Unsupported payload',
     });
   }
 

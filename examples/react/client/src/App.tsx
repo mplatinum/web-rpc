@@ -1,33 +1,32 @@
-import { useEffect, useMemo, useState } from "react";
-import { MsgpackRpc } from "@mplatinum/web-rpc/client";
-import { RpcError } from "@mplatinum/web-rpc";
-import { useRpcHttp, useRpcWebSocket } from "@mplatinum/react-web-rpc";
+import { useMemo, useState } from 'react';
+import { MsgpackRpc } from '@mplatinum/web-rpc/client';
+import { useRpcHttp, useRpcWebSocket } from '@mplatinum/react-web-rpc';
 import {
   RequestSchemas,
   ResponseSchemas,
   NotificationSchemas,
   type RpcMethod,
   type RpcResponse,
-} from "./rpcSchemas";
+} from './rpcSchemas';
 
 type HistoryEntry = {
-  type: "http" | "ws" | "notify";
+  type: 'http' | 'ws' | 'notify';
   method: string;
   payload: unknown;
-  direction: "server" | "client";
+  direction: 'server' | 'client';
   at: number;
 };
 
 const methodPresets: { method: RpcMethod; label: string; example: string }[] = [
-  { method: "ping", label: "ping", example: "{}" },
-  { method: "sum", label: "sum", example: '{"a":2,"b":3}' },
-  { method: "echo", label: "echo", example: '{"message":"hello"}' },
-  { method: "set-user", label: "set-user", example: '{"name":"alice"}' },
-  { method: "whoami", label: "whoami", example: "{}" },
+  { method: 'ping', label: 'ping', example: '{}' },
+  { method: 'sum', label: 'sum', example: '{"a":2,"b":3}' },
+  { method: 'echo', label: 'echo', example: '{"message":"hello"}' },
+  { method: 'set-user', label: 'set-user', example: '{"name":"alice"}' },
+  { method: 'whoami', label: 'whoami', example: '{}' },
 ];
 
-const defaultRpcEndpoint = "http://localhost:3000/rpc";
-const defaultWsUrl = "ws://localhost:3000";
+const defaultRpcEndpoint = 'http://localhost:3000/rpc';
+const defaultWsUrl = 'ws://localhost:3000';
 
 const formatJson = (value: unknown): string => {
   try {
@@ -52,23 +51,16 @@ function App() {
   const codec = useMemo(() => new MsgpackRpc(), []);
   const [httpEndpoint, setHttpEndpoint] = useState(defaultRpcEndpoint);
   const [wsUrl, setWsUrl] = useState(defaultWsUrl);
-  const [method, setMethod] = useState<RpcMethod>("ping");
-  const [paramsInput, setParamsInput] = useState("{}");
+  const [method, setMethod] = useState<RpcMethod>('ping');
+  const [paramsInput, setParamsInput] = useState('{}');
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [lastHttpResult, setLastHttpResult] = useState<RpcResponse | null>(
     null
   );
   const [loading, setLoading] = useState<boolean>(false);
 
-  const appendHistory = (entry: Omit<HistoryEntry, "at">) => {
+  const appendHistory = (entry: Omit<HistoryEntry, 'at'>) => {
     setHistory((prev) => [{ ...entry, at: Date.now() }, ...prev.slice(0, 7)]);
-  };
-
-  const appendAllHistory = (entries: Omit<HistoryEntry, "at">[]) => {
-    setHistory((prev) => [
-      ...entries.map((entry) => ({ ...entry, at: Date.now() })),
-      ...prev.slice(0, 7),
-    ]);
   };
 
   const http = useRpcHttp({
@@ -79,67 +71,20 @@ function App() {
   const ws = useRpcWebSocket({
     url: wsUrl,
     codec,
-    protocol: "msgpack",
-    autoConnect: true,
+    protocol: 'msgpack',
     notificationHandlers: {
-      "server-ready": (params) => {
+      'server-ready': (params) => {
         console.log(params.message);
         appendHistory({
-          type: "notify",
-          method: "server-ready",
+          type: 'notify',
+          method: 'server-ready',
           payload: params,
-          direction: "server",
+          direction: 'server',
         });
       },
     },
     notificationSchemas: NotificationSchemas,
-    notificationFallback: (notif) => {
-      appendHistory({
-        type: "notify",
-        method,
-        payload: notif,
-        direction: "server",
-      });
-    },
-    onAutoConnectError: (err) => {
-      console.error(err);
-    },
   });
-
-  useEffect(() => {
-    async function firstPing() {
-      const ping = {
-        message: "ping",
-      };
-      const result = await http.call("ping", ping, {
-        schema: ResponseSchemas.ping,
-      });
-      setLastHttpResult(result);
-    }
-    async function testBatch() {
-      const results = await Promise.all(
-        new Array(10).fill(null).map(async () => {
-          const result = await http.call(
-            "ping",
-            { message: "ping" },
-            { schema: ResponseSchemas[method] }
-          );
-          return result;
-        })
-      );
-      console.log(results);
-      appendAllHistory(
-        results.map((result) => ({
-          type: "http",
-          method,
-          payload: result,
-          direction: "server",
-        }))
-      );
-    }
-    firstPing();
-    //testBatch();
-  }, []);
 
   const runHttp = async (asNotify: boolean) => {
     try {
@@ -147,10 +92,10 @@ function App() {
       if (asNotify) {
         await http.notify(method, params);
         appendHistory({
-          type: "notify",
+          type: 'notify',
           method,
           payload: params,
-          direction: "client",
+          direction: 'client',
         });
         return;
       }
@@ -160,13 +105,13 @@ function App() {
       });
       setLastHttpResult(result);
       appendHistory({
-        type: "http",
+        type: 'http',
         method,
         payload: result,
-        direction: "server",
+        direction: 'server',
       });
     } catch (err) {
-      if (err instanceof Error || err instanceof RpcError) {
+      if (err instanceof Error) {
         alert(err.message);
       }
       console.error(err);
@@ -175,11 +120,11 @@ function App() {
   };
 
   const ensureWsConnected = async () => {
-    if (ws.connected || ws.status === "connecting") return;
+    if (ws.connected || ws.status === 'connecting') return;
     try {
       await ws.connect();
     } catch (err) {
-      console.log("Caught error");
+      console.log('Caught error');
       console.error(err);
     }
   };
@@ -192,10 +137,10 @@ function App() {
       if (asNotify) {
         await ws.notify(method, params);
         appendHistory({
-          type: "notify",
+          type: 'notify',
           method,
           payload: params,
-          direction: "client",
+          direction: 'client',
         });
         return;
       }
@@ -204,13 +149,13 @@ function App() {
         schema: ResponseSchemas[method],
       });
       appendHistory({
-        type: "ws",
+        type: 'ws',
         method,
         payload: result,
-        direction: "server",
+        direction: 'server',
       });
     } catch (err) {
-      if (err instanceof Error || err instanceof RpcError) {
+      if (err instanceof Error) {
         alert(err.message);
       }
       console.error(err);
@@ -218,10 +163,10 @@ function App() {
   };
 
   const connectionPill = ws.connected
-    ? "pill ready"
-    : ws.status === "connecting"
-    ? "pill warn"
-    : "pill";
+    ? 'pill ready'
+    : ws.status === 'connecting'
+    ? 'pill warn'
+    : 'pill';
   return (
     <div className="page">
       <header>
@@ -258,10 +203,10 @@ function App() {
               }
             >
               {ws.connected
-                ? "Disconnect"
-                : ws.status === "connecting"
-                ? "Connecting…"
-                : "Connect"}
+                ? 'Disconnect'
+                : ws.status === 'connecting'
+                ? 'Connecting…'
+                : 'Connect'}
             </button>
           </div>
           <small className="muted">Status: {ws.status}</small>
@@ -279,7 +224,7 @@ function App() {
                 setMethod(selectedMethod);
                 setParamsInput(
                   methodPresets.find((m) => m.method === selectedMethod)
-                    ?.example ?? "{}"
+                    ?.example ?? '{}'
                 );
               }}
             >
@@ -308,7 +253,7 @@ function App() {
             <h3>HTTP</h3>
             <div className="inline">
               <button onClick={() => void runHttp(false)} disabled={loading}>
-                {loading ? "Calling…" : "Call"}
+                {loading ? 'Calling…' : 'Call'}
               </button>
               <button className="ghost" onClick={() => void runHttp(true)}>
                 Notify
@@ -325,18 +270,18 @@ function App() {
             <div className="inline">
               <button
                 onClick={() => void runWs(false)}
-                disabled={ws.status === "connecting"}
+                disabled={ws.status === 'connecting'}
               >
-                {ws.status === "connecting" ? "Connecting…" : "Call"}
+                {ws.status === 'connecting' ? 'Connecting…' : 'Call'}
               </button>
               <button className="ghost" onClick={() => void runWs(true)}>
                 Notify
               </button>
             </div>
-            {history.find((h) => h.type === "ws") ? (
+            {history.find((h) => h.type === 'ws') ? (
               <pre className="result">
                 {formatJson(
-                  history.find((h) => h.type === "ws")?.payload ?? {}
+                  history.find((h) => h.type === 'ws')?.payload ?? {}
                 )}
               </pre>
             ) : (

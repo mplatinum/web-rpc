@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { type z, type ZodType } from "zod";
-import { RpcCodec } from "./codec.js";
-import { JsonRpc } from "./codecs/index.js";
-import { WsTransport } from "./ws.js";
-import { RpcError, RpcErrors, toRpcError } from "./errors.js";
+import { type z, type ZodType } from 'zod';
+import { RpcCodec } from './codec.js';
+import { JsonRpc } from './codecs/index.js';
+import { WsTransport } from './ws.js';
+import { RpcError, RpcErrors, toRpcError } from './errors.js';
 
 type Handler<TState, TParams> = (
   state: TState,
@@ -131,7 +131,7 @@ export class RpcRouter<
         if (!allowed) {
           throw new RpcError({
             error: RpcErrors.UNAUTHORIZED,
-            message: "Unauthorized",
+            message: 'Unauthorized',
           });
         }
       }
@@ -207,7 +207,7 @@ export class RpcRouter<
   } {
     if (
       transport &&
-      typeof transport === "object" &&
+      typeof transport === 'object' &&
       Object.keys(transport).length
     ) {
       const key = Object.keys(transport)[0] as keyof TTransports & string;
@@ -219,7 +219,7 @@ export class RpcRouter<
     } as unknown as TTransports;
     return {
       transports: normalized,
-      defaultKey: "ws" as keyof TTransports & string,
+      defaultKey: 'ws' as keyof TTransports & string,
     };
   }
 }

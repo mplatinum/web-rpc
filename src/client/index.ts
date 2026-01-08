@@ -3,6 +3,6 @@ export type {
   CallOptions,
   NotificationHandlerMap,
   NotificationConfig,
-} from "./ws.js";
-export { RpcWebsocketClient } from "./ws.js";
-export { JsonRpc, MsgpackRpc, BrowserCodec } from "./codecs.js";
+} from './ws.js';
+export { RpcWebsocketClient } from './ws.js';
+export { JsonRpc, MsgpackRpc, BrowserCodec } from './codecs.js';

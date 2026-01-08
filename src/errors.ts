@@ -1,10 +1,10 @@
 export enum RpcErrors {
-  PARSE_ERROR = "PARSE_ERROR",
-  INVALID_REQUEST = "INVALID_REQUEST",
-  METHOD_NOT_FOUND = "METHOD_NOT_FOUND",
-  INVALID_PARAMS = "INVALID_PARAMS",
-  INTERNAL_ERROR = "INTERNAL_ERROR",
-  UNAUTHORIZED = "UNAUTHORIZED",
+  PARSE_ERROR = 'PARSE_ERROR',
+  INVALID_REQUEST = 'INVALID_REQUEST',
+  METHOD_NOT_FOUND = 'METHOD_NOT_FOUND',
+  INVALID_PARAMS = 'INVALID_PARAMS',
+  INTERNAL_ERROR = 'INTERNAL_ERROR',
+  UNAUTHORIZED = 'UNAUTHORIZED',
 }
 
 export const JsonRpcErrorCodes: Record<RpcErrors, number> = {
@@ -37,7 +37,7 @@ export class RpcError extends Error {
 
   constructor(input: RpcErrorInput) {
     super(input.message);
-    this.name = "RpcError";
+    this.name = 'RpcError';
     this.error = input.error;
     this.data = input.data;
   }
@@ -45,17 +45,17 @@ export class RpcError extends Error {
 
 export const isRpcError = (value: unknown): value is RpcError =>
   value instanceof RpcError ||
-  (typeof value === "object" &&
+  (typeof value === 'object' &&
     value !== null &&
-    "error" in value &&
+    'error' in value &&
     Object.values(RpcErrors).includes(
       (value as { error: RpcErrors }).error as RpcErrors
     ) &&
-    "message" in value);
+    'message' in value);
 
 export const toRpcError = (
   value: unknown,
-  defaultMessage = "Unknown error"
+  defaultMessage = 'Unknown error'
 ): RpcError => {
   if (value instanceof RpcError) return value;
 
