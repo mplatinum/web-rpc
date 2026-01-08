@@ -79,7 +79,7 @@ function App() {
   const ws = useRpcWebSocket({
     url: wsUrl,
     codec,
-    protocols: ["msgpack"],
+    protocol: "msgpack",
     autoConnect: true,
     notificationHandlers: {
       "server-ready": (params) => {
@@ -274,7 +274,14 @@ function App() {
           <div className="inline">
             <select
               value={method}
-              onChange={(e) => setMethod(e.target.value as RpcMethod)}
+              onChange={(e) => {
+                const selectedMethod = e.target.value as RpcMethod;
+                setMethod(selectedMethod);
+                setParamsInput(
+                  methodPresets.find((m) => m.method === selectedMethod)
+                    ?.example ?? "{}"
+                );
+              }}
             >
               {methodPresets.map((entry) => (
                 <option key={entry.method} value={entry.method}>
@@ -282,16 +289,6 @@ function App() {
                 </option>
               ))}
             </select>
-            <button
-              onClick={() =>
-                setParamsInput(
-                  methodPresets.find((m) => m.method === method)?.example ??
-                    "{}"
-                )
-              }
-            >
-              Load example params
-            </button>
           </div>
         </div>
         <div className="field">

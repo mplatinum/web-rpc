@@ -14,7 +14,7 @@ export type UseRpcWebSocketOptions<
   TSchemas extends Record<string, ZodType> = Record<string, ZodType>
 > = {
   url: string;
-  protocols?: string | string[];
+  protocol?: string;
   codec?: BrowserCodec;
   defaultTimeoutMs?: number;
   autoConnect?: boolean;
@@ -67,7 +67,7 @@ export const useRpcWebSocket = <
 ) => {
   const {
     url,
-    protocols,
+    protocol,
     autoConnect = true,
     defaultTimeoutMs,
     onNotification,
@@ -82,7 +82,7 @@ export const useRpcWebSocket = <
   const clientRef = useRef<RpcWebsocketClient | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const connectPromiseRef = useRef<Promise<RpcWebsocketClient> | null>(null);
-  const protocolsRef = useRef<typeof protocols>(protocols);
+  const protocolRef = useRef<typeof protocol>(protocol);
   const notificationHandlersRef = useRef<
     NotificationHandlerMap<TSchemas> | undefined
   >(notificationHandlers);
@@ -105,7 +105,7 @@ export const useRpcWebSocket = <
   }, []);
 
   useEffect(() => {
-    protocolsRef.current = protocols;
+    protocolRef.current = protocol;
     notificationHandlersRef.current = notificationHandlers;
     notificationSchemasRef.current = notificationSchemas;
     notificationFallbackRef.current = notificationFallback;
@@ -129,7 +129,7 @@ export const useRpcWebSocket = <
     notificationHandlers,
     notificationSchemas,
     onNotification,
-    protocols,
+    protocol,
   ]);
 
   const setSafeState = useCallback(
@@ -162,7 +162,7 @@ export const useRpcWebSocket = <
     if (clientRef.current) return clientRef.current;
     if (connectPromiseRef.current) return connectPromiseRef.current;
 
-    const socket = new WebSocket(url, protocolsRef.current);
+    const socket = new WebSocket(url, protocolRef.current);
     socketRef.current = socket;
     const client = new RpcWebsocketClient(socket, { codec, defaultTimeoutMs });
 
