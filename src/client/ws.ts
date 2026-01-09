@@ -11,6 +11,8 @@ type Pending = {
   schema?: ZodType;
 };
 
+type SchemaMap = Record<string, ZodType>;
+
 type WebSocketLike = {
   readyState: number;
   protocol?: string;
@@ -31,15 +33,22 @@ type WebSocketLike = {
   ) => void;
 };
 
-export type RpcClientOptions = {
+export type RpcClientOptions<
+  TSchemas extends SchemaMap | undefined = undefined
+> = {
   codec?: BrowserCodec;
   defaultTimeoutMs?: number;
+  schemas?: TSchemas;
 };
 
 export type CallOptions<TSchema extends ZodType = ZodType> = {
   timeoutMs?: number;
   schema?: TSchema;
 };
+type CallOptionsWithSchema<TSchema extends ZodType> = CallOptions<TSchema> & {
+  schema: TSchema;
+};
+type CallOptionsWithoutSchema = Omit<CallOptions, 'schema'>;
 
 export type NotificationHandlerMap<TSchemas extends Record<string, ZodType>> = {
   [K in keyof TSchemas]?: (
@@ -54,10 +63,13 @@ export type NotificationConfig<TSchemas extends Record<string, ZodType>> = {
   fallback?: (payload: RpcPayload) => void | Promise<void>;
 };
 
-export class RpcWebsocketClient {
+export class RpcWebsocketClient<
+  TSchemas extends SchemaMap | undefined = undefined
+> {
   private readonly socket: WebSocketLike;
   private readonly codec: BrowserCodec;
   private readonly defaultTimeoutMs: number;
+  private readonly schemas?: TSchemas;
   private readonly pending = new Map<RpcId, Pending>();
   private nextId = 1;
   private bound = false;
@@ -74,10 +86,14 @@ export class RpcWebsocketClient {
   public onStateChange?: (state: 'open' | 'closed' | 'error') => void;
   public onError?: (err: Error) => void;
 
-  constructor(socket: WebSocketLike, options: RpcClientOptions = {}) {
+  constructor(
+    socket: WebSocketLike,
+    options: RpcClientOptions<TSchemas> = {}
+  ) {
     this.socket = socket;
     this.codec = options.codec ?? new JsonRpc();
     this.defaultTimeoutMs = options.defaultTimeoutMs ?? 4000;
+    this.schemas = options.schemas;
 
     if ('binaryType' in socket) {
       this.socket.binaryType = 'arraybuffer';
@@ -131,25 +147,39 @@ export class RpcWebsocketClient {
     this.socket.close();
   }
 
+  private getSchemaForMethod(method: string): ZodType | undefined {
+    const schemas = this.schemas as SchemaMap | undefined;
+    return schemas?.[method];
+  }
+
+  async call<TName extends keyof NonNullable<TSchemas> & string>(
+    method: TName,
+    params: unknown,
+    opts?: Omit<CallOptions<NonNullable<TSchemas>[TName]>, 'schema'>
+  ): Promise<z.infer<NonNullable<TSchemas>[TName]>>;
+
   async call<TSchema extends ZodType>(
     method: string,
     params: unknown,
-    opts: CallOptions<TSchema> & { schema: TSchema }
+    opts: CallOptionsWithSchema<TSchema>
   ): Promise<z.infer<TSchema>>;
   async call(
     method: string,
     params: unknown,
-    opts?: CallOptions
+    opts?: CallOptionsWithoutSchema
   ): Promise<unknown>;
   async call(
     method: string,
     params: unknown,
-    opts: CallOptions = {}
+    opts: CallOptionsWithoutSchema = {}
   ): Promise<unknown> {
     if (!this.isOpen()) {
       return Promise.reject(new Error('WebSocket is not connected'));
     }
 
+    const options = opts as CallOptions;
+    const resolvedSchema =
+      options.schema ?? this.getSchemaForMethod(method);
     const id = this.nextId++;
     const payload: RpcRequestPayload = { id, method, params };
     try {
@@ -163,16 +193,16 @@ export class RpcWebsocketClient {
         this.pending.delete(id);
         reject(
           new Error(
-            `Timeout after ${opts.timeoutMs ?? this.defaultTimeoutMs}ms`
+            `Timeout after ${options.timeoutMs ?? this.defaultTimeoutMs}ms`
           )
         );
-      }, opts.timeoutMs ?? this.defaultTimeoutMs);
+      }, options.timeoutMs ?? this.defaultTimeoutMs);
 
       this.pending.set(id, {
         resolve,
         reject,
         timeout,
-        schema: opts.schema as ZodType | undefined,
+        schema: resolvedSchema as ZodType | undefined,
       });
     });
   }

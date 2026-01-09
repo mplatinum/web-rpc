@@ -3,15 +3,17 @@ import { JsonRpc, type RpcPayload } from "@mplatinum/web-rpc";
 import {
   RpcWebsocketClient,
   type BrowserCodec,
-  type CallOptions,
   type NotificationHandlerMap,
 } from "@mplatinum/web-rpc/client";
-import { type z, type ZodType } from "zod";
+import { type ZodType } from "zod";
 
 export type WsStatus = "idle" | "connecting" | "open" | "closed" | "error";
 
+type SchemaMap = Record<string, ZodType>;
+
 export type UseRpcWebSocketOptions<
-  TSchemas extends Record<string, ZodType> = Record<string, ZodType>
+  TResponseSchemas extends SchemaMap | undefined = undefined,
+  TNotificationSchemas extends SchemaMap = SchemaMap
 > = {
   url: string;
   protocol?: string;
@@ -20,9 +22,10 @@ export type UseRpcWebSocketOptions<
   autoConnect?: boolean;
   storeNotifications?: number;
   onNotification?: (payload: RpcPayload) => void | Promise<void>;
-  notificationHandlers?: NotificationHandlerMap<TSchemas>;
-  notificationSchemas?: TSchemas;
+  notificationHandlers?: NotificationHandlerMap<TNotificationSchemas>;
+  notificationSchemas?: TNotificationSchemas;
   notificationFallback?: (payload: RpcPayload) => void | Promise<void>;
+  schemas?: TResponseSchemas;
   onAutoConnectError?: (err: unknown) => void;
 };
 
@@ -61,9 +64,10 @@ const normalizeError = (err: unknown): Error => {
 };
 
 export const useRpcWebSocket = <
-  TSchemas extends Record<string, ZodType> = Record<string, ZodType>
+  TResponseSchemas extends SchemaMap | undefined = undefined,
+  TNotificationSchemas extends SchemaMap = SchemaMap
 >(
-  options: UseRpcWebSocketOptions<TSchemas>
+  options: UseRpcWebSocketOptions<TResponseSchemas, TNotificationSchemas>
 ) => {
   const {
     url,
@@ -74,21 +78,22 @@ export const useRpcWebSocket = <
     notificationHandlers,
     notificationSchemas,
     notificationFallback,
+    schemas,
     onAutoConnectError,
   } = options;
 
   const codec = useMemo(() => options.codec ?? new JsonRpc(), [options.codec]);
 
-  const clientRef = useRef<RpcWebsocketClient | null>(null);
+  const clientRef = useRef<RpcWebsocketClient<TResponseSchemas> | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
-  const connectPromiseRef = useRef<Promise<RpcWebsocketClient> | null>(null);
+  const connectPromiseRef =
+    useRef<Promise<RpcWebsocketClient<TResponseSchemas>> | null>(null);
   const protocolRef = useRef<typeof protocol>(protocol);
   const notificationHandlersRef = useRef<
-    NotificationHandlerMap<TSchemas> | undefined
+    NotificationHandlerMap<TNotificationSchemas> | undefined
   >(notificationHandlers);
-  const notificationSchemasRef = useRef<TSchemas | undefined>(
-    notificationSchemas
-  );
+  const notificationSchemasRef =
+    useRef<TNotificationSchemas | undefined>(notificationSchemas);
   const notificationFallbackRef =
     useRef<typeof notificationFallback>(notificationFallback);
   const onNotificationRef = useRef<typeof onNotification>(onNotification);
@@ -164,7 +169,11 @@ export const useRpcWebSocket = <
 
     const socket = new WebSocket(url, protocolRef.current);
     socketRef.current = socket;
-    const client = new RpcWebsocketClient(socket, { codec, defaultTimeoutMs });
+    const client = new RpcWebsocketClient<TResponseSchemas>(socket, {
+      codec,
+      defaultTimeoutMs,
+      schemas,
+    });
 
     client.onError = (err) => {
       if (socketRef.current !== socket) return;
@@ -211,7 +220,7 @@ export const useRpcWebSocket = <
       }
     })();
     return connectPromiseRef.current;
-  }, [codec, defaultTimeoutMs, setSafeState, url]);
+  }, [codec, defaultTimeoutMs, schemas, setSafeState, url]);
 
   const requireClient = useCallback(async () => {
     if (clientRef.current) return clientRef.current;
@@ -220,17 +229,10 @@ export const useRpcWebSocket = <
   }, [autoConnect, connect]);
 
   const call = useCallback(
-    (async (method: string, params: unknown, opts?: CallOptions) => {
+    (async (...args: any[]) => {
       const client = await requireClient();
-      return client.call(method, params, opts);
-    }) as {
-      <TSchema extends ZodType>(
-        method: string,
-        params: unknown,
-        opts: CallOptions<TSchema> & { schema: TSchema }
-      ): Promise<z.infer<TSchema>>;
-      (method: string, params: unknown, opts?: CallOptions): Promise<unknown>;
-    },
+      return (client.call as any)(...args);
+    }) as RpcWebsocketClient<TResponseSchemas>["call"],
     [requireClient]
   );
 
@@ -272,5 +274,8 @@ export const useRpcWebSocket = <
 };
 
 export type UseRpcWebSocket<
-  TSchemas extends Record<string, ZodType> = Record<string, ZodType>
-> = ReturnType<typeof useRpcWebSocket<TSchemas>>;
+  TResponseSchemas extends SchemaMap | undefined = undefined,
+  TNotificationSchemas extends SchemaMap = SchemaMap
+> = ReturnType<
+  typeof useRpcWebSocket<TResponseSchemas, TNotificationSchemas>
+>;

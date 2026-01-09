@@ -66,12 +66,14 @@ function App() {
   const http = useRpcHttp({
     endpoint: httpEndpoint,
     codec,
+    schemas: ResponseSchemas,
   });
 
   const ws = useRpcWebSocket({
     url: wsUrl,
     codec,
     protocol: 'msgpack',
+    schemas: ResponseSchemas,
     notificationHandlers: {
       'server-ready': (params) => {
         console.log(params.message);
@@ -100,9 +102,7 @@ function App() {
         return;
       }
       setLoading(true);
-      const result = await http.call(method, params, {
-        schema: ResponseSchemas[method],
-      });
+      const result = await http.call(method, params);
       setLastHttpResult(result);
       appendHistory({
         type: 'http',
@@ -145,9 +145,7 @@ function App() {
         return;
       }
 
-      const result = await ws.call(method, params, {
-        schema: ResponseSchemas[method],
-      });
+      const result = await ws.call(method, params);
       appendHistory({
         type: 'ws',
         method,

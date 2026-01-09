@@ -34,7 +34,7 @@ const wsDot = getElement<HTMLDivElement>('ws-dot');
 
 const logEl = getElement<HTMLDivElement>('log');
 
-let wsClient: RpcWebsocketClient | null = null;
+let wsClient: RpcWebsocketClient<typeof ResponseSchemas> | null = null;
 const rpcCodec = new MsgpackRpc();
 
 const isRpcMethod = (method: string): method is RpcMethod =>
@@ -113,6 +113,7 @@ async function doHttpCall(isNotify: boolean): Promise<void> {
     endpoint,
     codec: rpcCodec,
     fetchImpl: (...args) => fetch(...args),
+    schemas: ResponseSchemas,
   });
 
   log('request', `HTTP ${isNotify ? 'notify' : 'call'} ${method}`, {
@@ -127,9 +128,7 @@ async function doHttpCall(isNotify: boolean): Promise<void> {
       return;
     }
 
-    const result = await client.call(method, params, {
-      schema: ResponseSchemas[method],
-    });
+    const result = await client.call(method, params);
     log('response', `HTTP result for ${method}`, result);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -158,6 +157,7 @@ wsConnect.addEventListener('click', async () => {
   wsClient = new RpcWebsocketClient(socket, {
     codec: rpcCodec,
     defaultTimeoutMs: 5000,
+    schemas: ResponseSchemas,
   });
 
   wsClient.onNotification({
@@ -226,9 +226,7 @@ async function doWsCall(isNotify: boolean): Promise<void> {
       wsClient.notify(method, params);
       log('response', `Sent notification ${method}`);
     } else {
-      const result = await wsClient.call(method, params, {
-        schema: ResponseSchemas[method],
-      });
+      const result = await wsClient.call(method, params);
       log('response', `WS result for ${method}`, result);
     }
   } catch (err) {

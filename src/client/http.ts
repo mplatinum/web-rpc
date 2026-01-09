@@ -2,12 +2,17 @@ import { type z, type ZodType } from 'zod';
 import { RpcCodec, RpcPayload, RpcRequestPayload } from '../codec.js';
 import { RpcError, RpcErrors, rpcErrorFromJsonRpc } from '../errors.js';
 
-export type HttpClientOptions = {
+type SchemaMap = Record<string, ZodType>;
+
+export type HttpClientOptions<
+  TSchemas extends SchemaMap | undefined = undefined
+> = {
   endpoint: string;
   fetchImpl: typeof fetch;
   codec: RpcCodec;
   defaultTimeoutMs?: number;
   getAuthToken?: () => string | Promise<string>;
+  schemas?: TSchemas;
 };
 
 export type HttpCallOptions<TSchema extends ZodType = ZodType> = {
@@ -15,43 +20,65 @@ export type HttpCallOptions<TSchema extends ZodType = ZodType> = {
   signal?: AbortSignal;
   schema?: TSchema;
 };
+type HttpCallOptionsWithSchema<TSchema extends ZodType> = HttpCallOptions<TSchema> & {
+  schema: TSchema;
+};
+type HttpCallOptionsWithoutSchema = Omit<HttpCallOptions, 'schema'>;
 
 export type HttpNotifyOptions = {
   codec?: RpcCodec;
 };
 
-export class RpcHttpClient {
+export class RpcHttpClient<
+  TSchemas extends SchemaMap | undefined = undefined
+> {
   private readonly endpoint: string;
   private readonly fetchImpl: typeof fetch;
   private readonly codec: RpcCodec;
   private readonly defaultTimeoutMs: number;
   private readonly getAuthToken?: () => string | Promise<string>;
+  private readonly schemas?: TSchemas;
 
-  constructor(options: HttpClientOptions) {
+  constructor(options: HttpClientOptions<TSchemas>) {
     this.endpoint = options.endpoint;
     this.fetchImpl = options.fetchImpl;
     this.codec = options.codec;
     this.defaultTimeoutMs = options.defaultTimeoutMs ?? 3000;
     this.getAuthToken = options.getAuthToken;
+    this.schemas = options.schemas;
   }
+
+  private getSchemaForMethod(method: string): ZodType | undefined {
+    const schemas = this.schemas as SchemaMap | undefined;
+    return schemas?.[method];
+  }
+
+  async call<TName extends keyof NonNullable<TSchemas> & string>(
+    method: TName,
+    params: unknown,
+    opts?: Omit<HttpCallOptions<NonNullable<TSchemas>[TName]>, 'schema'>
+  ): Promise<z.infer<NonNullable<TSchemas>[TName]>>;
 
   async call<TSchema extends ZodType>(
     method: string,
     params: unknown,
-    opts: HttpCallOptions<TSchema> & { schema: TSchema }
+    opts: HttpCallOptionsWithSchema<TSchema>
   ): Promise<z.infer<TSchema>>;
 
   async call(
     method: string,
     params: unknown,
-    opts?: HttpCallOptions
+    opts?: HttpCallOptionsWithoutSchema
   ): Promise<unknown>;
 
-  async call<TSchema extends ZodType>(
+  async call(
     method: string,
     params: unknown,
-    opts: HttpCallOptions<TSchema> & { schema: TSchema }
-  ): Promise<z.infer<TSchema>> {
+    opts: HttpCallOptionsWithoutSchema = {}
+  ): Promise<unknown> {
+    const options = opts as HttpCallOptions;
+    const schema =
+      options.schema ?? this.getSchemaForMethod(method);
     const id = Date.now();
     const payload: RpcRequestPayload = { id, method, params };
     const headers: Record<string, string> = {
@@ -66,10 +93,10 @@ export class RpcHttpClient {
     const controller = new AbortController();
     const timeout = setTimeout(
       () => controller.abort(),
-      opts?.timeoutMs ?? this.defaultTimeoutMs
+      options.timeoutMs ?? this.defaultTimeoutMs
     );
-    if (opts?.signal) {
-      opts.signal.addEventListener('abort', () => controller.abort(), {
+    if (options?.signal) {
+      options.signal.addEventListener('abort', () => controller.abort(), {
         once: true,
       });
     }
@@ -94,7 +121,7 @@ export class RpcHttpClient {
       }
 
       if ('result' in decoded) {
-        return this.validateWithSchema(opts?.schema, decoded.result);
+        return this.validateWithSchema(schema, decoded.result);
       }
 
       throw new RpcError({
@@ -143,21 +170,17 @@ export class RpcHttpClient {
     }
   }
 
-  private validateWithSchema<TSchema extends ZodType>(
+  private validateWithSchema<TSchema extends ZodType | undefined>(
     schema: TSchema,
     value: unknown
-  ): z.infer<TSchema>;
-
-  private validateWithSchema(schema: undefined, value: unknown): unknown;
-
-  private validateWithSchema(schema: ZodType | undefined, value: unknown) {
-    if (!schema) return value;
+  ): TSchema extends ZodType ? z.infer<TSchema> : unknown {
+    if (!schema) return value as TSchema extends ZodType ? z.infer<TSchema> : unknown;
     const parsed = schema.safeParse(value);
     if (!parsed.success)
       throw new RpcError({
         error: RpcErrors.INVALID_PARAMS,
         message: parsed.error.message,
       });
-    return parsed.data;
+    return parsed.data as TSchema extends ZodType ? z.infer<TSchema> : unknown;
   }
 }

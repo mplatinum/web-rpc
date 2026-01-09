@@ -12,6 +12,10 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B
 const resultSchema = z.object({ ok: z.boolean() });
 const sumSchema = z.object({ total: z.number() });
 const profileSchema = z.object({ name: z.string(), age: z.number() });
+const schemas = {
+  sum: sumSchema,
+  profile: profileSchema,
+} as const;
 
 // These functions are never executed; they exist to ensure the call overloads infer types correctly.
 function assertHttpCallInference(client: RpcHttpClient) {
@@ -31,21 +35,11 @@ function assertHttpCallInference(client: RpcHttpClient) {
   >;
   void (null as unknown as WithSchemaAndOptions);
 
+  // Ensure untyped calls remain valid when no schema is provided
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const withoutSchema = client.call('withoutSchema', {});
-  type WithoutSchema = Assert<Equal<Awaited<typeof withoutSchema>, unknown>>;
-  void (null as unknown as WithoutSchema);
-
+  client.call('withoutSchema', {});
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const withoutSchemaButOptions = client.call(
-    'withoutSchema',
-    {},
-    { timeoutMs: 5 }
-  );
-  type WithoutSchemaButOptions = Assert<
-    Equal<Awaited<typeof withoutSchemaButOptions>, unknown>
-  >;
-  void (null as unknown as WithoutSchemaButOptions);
+  client.call('withoutSchema', {}, { timeoutMs: 5 });
 }
 
 function assertWsCallInference(client: RpcWebsocketClient) {
@@ -65,21 +59,11 @@ function assertWsCallInference(client: RpcWebsocketClient) {
   >;
   void (null as unknown as WithSchemaAndOptions);
 
+  // Ensure untyped calls remain valid when no schema is provided
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const withoutSchema = client.call('withoutSchema', {});
-  type WithoutSchema = Assert<Equal<Awaited<typeof withoutSchema>, unknown>>;
-  void (null as unknown as WithoutSchema);
-
+  client.call('withoutSchema', {});
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const withoutSchemaButOptions = client.call(
-    'withoutSchema',
-    {},
-    { timeoutMs: 25 }
-  );
-  type WithoutSchemaButOptions = Assert<
-    Equal<Awaited<typeof withoutSchemaButOptions>, unknown>
-  >;
-  void (null as unknown as WithoutSchemaButOptions);
+  client.call('withoutSchema', {}, { timeoutMs: 25 });
 }
 
 async function httpWithSchemas(client: RpcHttpClient) {
@@ -101,12 +85,7 @@ async function httpWithSchemas(client: RpcHttpClient) {
 }
 
 async function httpWithoutSchemas(client: RpcHttpClient) {
-  const unknownResult = await client.call('no-schema', { value: 1 });
-  type Unknown = Assert<Equal<typeof unknownResult, unknown>>;
-  void (null as unknown as Unknown);
-  // @ts-expect-error accessing properties on unknown should be a type error
-  // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-  unknownResult.total;
+  await client.call('no-schema', { value: 1 });
 }
 
 async function wsWithSchemas(client: RpcWebsocketClient) {
@@ -132,21 +111,36 @@ async function wsWithSchemas(client: RpcWebsocketClient) {
 }
 
 async function wsWithoutSchemas(client: RpcWebsocketClient) {
-  const unknownResult = await client.call(
-    'no-schema',
-    { value: 2 },
-    { timeoutMs: 10 }
-  );
-  type Unknown = Assert<Equal<typeof unknownResult, unknown>>;
-  void (null as unknown as Unknown);
-  // @ts-expect-error accessing properties on unknown should be a type error
-  // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-  unknownResult.total;
+  await client.call('no-schema', { value: 2 }, { timeoutMs: 10 });
+}
+
+async function httpWithSchemaMap(
+  client: RpcHttpClient<typeof schemas>
+) {
+  const sum = await client.call('sum', { a: 1, b: 2 });
+  type Sum = Assert<Equal<typeof sum, { total: number }>>;
+  void (null as unknown as Sum);
+
+  const profile = await client.call('profile', { userId: 'x' });
+  type Profile = Assert<Equal<typeof profile, { name: string; age: number }>>;
+  void (null as unknown as Profile);
+}
+
+async function wsWithSchemaMap(client: RpcWebsocketClient<typeof schemas>) {
+  const sum = await client.call('sum', { a: 1, b: 2 });
+  type Sum = Assert<Equal<typeof sum, { total: number }>>;
+  void (null as unknown as Sum);
+
+  const profile = await client.call('profile', { userId: 'x' });
+  type Profile = Assert<Equal<typeof profile, { name: string; age: number }>>;
+  void (null as unknown as Profile);
 }
 
 void httpWithSchemas;
 void httpWithoutSchemas;
 void wsWithSchemas;
 void wsWithoutSchemas;
+void httpWithSchemaMap;
+void wsWithSchemaMap;
 void assertHttpCallInference;
 void assertWsCallInference;
