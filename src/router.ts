@@ -23,12 +23,14 @@ type HandlerEntry<TState> = {
   errorHandler?: RouteErrorHandler<TState, any>;
 };
 
+type SchemaMap = Record<string, ZodType>;
+
 export interface RpcTransport<
   TState,
   TArgs extends unknown[] = unknown[],
   THandler = unknown
 > {
-  newHandler(router: RpcRouter<TState, any>, ...args: TArgs): THandler;
+  newHandler(router: RpcRouter<TState, any, any>, ...args: TArgs): THandler;
 }
 
 type TransportMap<TState> = Record<string, RpcTransport<TState, any[], any>>;
@@ -37,42 +39,55 @@ type InferState<TTransports> = TTransports extends TransportMap<infer S>
   : unknown;
 
 type TransportNewHandlerArgs<TState, TTransport> = TTransport extends {
-  newHandler(router: RpcRouter<TState, any>, ...args: infer Rest): any;
+  newHandler(router: RpcRouter<TState, any, any>, ...args: infer Rest): any;
 }
   ? Rest
   : unknown[];
 
 type TransportHandler<TTransport> = TTransport extends {
-  newHandler(router: RpcRouter<any, any>, ...args: any): infer Handler;
+  newHandler(router: RpcRouter<any, any, any>, ...args: any): infer Handler;
 }
   ? Handler
   : unknown;
 
 export type RpcRouterOptions<
   TState,
-  TTransports extends TransportMap<TState> = TransportMap<TState>
+  TTransports extends TransportMap<TState> = TransportMap<TState>,
+  TSchemas extends SchemaMap | undefined = undefined
 > = {
   codec?: RpcCodec;
   transport?: TTransports;
+  schemas?: TSchemas;
 };
 
 export class RpcRouter<
   TState,
-  TTransports extends TransportMap<TState> = TransportMap<TState>
+  TTransports extends TransportMap<TState> = TransportMap<TState>,
+  TSchemas extends SchemaMap | undefined = undefined
 > {
   readonly codec: RpcCodec;
   readonly transports: TTransports;
   private readonly defaultTransportKey: keyof TTransports & string;
   private readonly handlers = new Map<string, HandlerEntry<TState>>();
+  private readonly schemas?: TSchemas;
 
-  constructor(opts: RpcRouterOptions<TState, TTransports> = {}) {
-    this.codec = opts.codec ?? new JsonRpc();
+  constructor(opts?: RpcRouterOptions<TState, TTransports, TSchemas>) {
+    const options =
+      opts ??
+      ({
+        codec: undefined,
+        transport: undefined,
+        schemas: undefined,
+      } as RpcRouterOptions<TState, TTransports, TSchemas>);
+
+    this.codec = options.codec ?? new JsonRpc();
 
     const normalized = this.normalizeTransports(
-      opts.transport as TTransports | undefined
+      options.transport as TTransports | undefined
     );
     this.transports = normalized.transports;
     this.defaultTransportKey = normalized.defaultKey;
+    this.schemas = options.schemas;
   }
 
   private addHandler<TSchema extends ZodType>(
@@ -86,15 +101,62 @@ export class RpcRouter<
     return entry;
   }
 
+  private getSchemaForRoute(name: string): ZodType {
+    if (!this.schemas) {
+      throw new Error(
+        `No schemas provided to router; provide a schema for "${name}".`
+      );
+    }
+
+    const schemaMap = this.schemas as SchemaMap | undefined;
+    const schema = schemaMap?.[name];
+    if (!schema) {
+      throw new Error(`No schema found for route "${name}".`);
+    }
+
+    return schema as ZodType;
+  }
+
+  on<TName extends keyof NonNullable<TSchemas> & string>(
+    name: TName,
+    handler: Handler<TState, z.infer<NonNullable<TSchemas>[TName]>>
+  ): RouteBuilder<
+    TState,
+    z.infer<NonNullable<TSchemas>[TName]>,
+    TTransports,
+    TSchemas
+  >;
   on<TSchema extends ZodType>(
     name: string,
     schema: TSchema,
     handler: Handler<TState, z.infer<TSchema>>
-  ): RouteBuilder<TState, z.infer<TSchema>, TTransports> {
-    return new RouteBuilder(this, this.addHandler(name, schema, handler));
+  ): RouteBuilder<TState, z.infer<TSchema>, TTransports, TSchemas>;
+  on(
+    name: string,
+    schemaOrHandler: ZodType | Handler<TState, any>,
+    handler?: Handler<TState, any>
+  ): RouteBuilder<TState, any, TTransports, TSchemas> {
+    const hasExplicitSchema = typeof handler === 'function';
+    const resolvedSchema = hasExplicitSchema
+      ? (schemaOrHandler as ZodType)
+      : this.getSchemaForRoute(name);
+    const resolvedHandler = hasExplicitSchema
+      ? (handler as Handler<TState, any>)
+      : (schemaOrHandler as Handler<TState, any>);
+
+    if (typeof resolvedHandler !== 'function') {
+      throw new Error(`Handler is required for route "${name}".`);
+    }
+
+    return new RouteBuilder(
+      this,
+      this.addHandler(name, resolvedSchema, resolvedHandler)
+    );
   }
 
-  protected(predicate: Predicate<TState>): RpcRouterScope<TState> {
+  protected(
+    predicate: Predicate<TState>
+  ): RpcRouterScope<TState, TSchemas, TTransports> {
     return new RpcRouterScope(this, predicate);
   }
 
@@ -146,15 +208,47 @@ export class RpcRouter<
     }
   }
 
+  _registerProtected<TName extends keyof NonNullable<TSchemas> & string>(
+    name: TName,
+    handler: Handler<TState, z.infer<NonNullable<TSchemas>[TName]>>,
+    predicate: Predicate<TState>
+  ): RouteBuilder<
+    TState,
+    z.infer<NonNullable<TSchemas>[TName]>,
+    TTransports,
+    TSchemas
+  >;
   _registerProtected<TSchema extends ZodType>(
     name: string,
     schema: TSchema,
     handler: Handler<TState, z.infer<TSchema>>,
     predicate: Predicate<TState>
-  ): RouteBuilder<TState, z.infer<TSchema>, TTransports> {
+  ): RouteBuilder<TState, z.infer<TSchema>, TTransports, TSchemas>;
+  _registerProtected(
+    name: string,
+    schemaOrHandler: ZodType | Handler<TState, any>,
+    handlerOrPredicate: Handler<TState, any> | Predicate<TState>,
+    maybePredicate?: Predicate<TState>
+  ): RouteBuilder<TState, any, TTransports, TSchemas> {
+    const predicate =
+      maybePredicate ?? (handlerOrPredicate as Predicate<TState>);
+    const hasExplicitSchema = typeof maybePredicate === 'function';
+
+    const resolvedSchema = hasExplicitSchema
+      ? (schemaOrHandler as ZodType)
+      : this.getSchemaForRoute(name);
+
+    const resolvedHandler = hasExplicitSchema
+      ? (handlerOrPredicate as Handler<TState, any>)
+      : (schemaOrHandler as Handler<TState, any>);
+
+    if (typeof resolvedHandler !== 'function') {
+      throw new Error(`Handler is required for route "${name}".`);
+    }
+
     return new RouteBuilder(
       this,
-      this.addHandler(name, schema, handler, predicate)
+      this.addHandler(name, resolvedSchema, resolvedHandler, predicate)
     );
   }
 
@@ -227,13 +321,14 @@ export class RpcRouter<
 export class RouteBuilder<
   TState,
   TParams,
-  TTransports extends TransportMap<TState>
+  TTransports extends TransportMap<TState>,
+  TSchemas extends SchemaMap | undefined = undefined
 > {
-  private readonly router: RpcRouter<TState, TTransports>;
+  private readonly router: RpcRouter<TState, TTransports, TSchemas>;
   private readonly entry: HandlerEntry<TState>;
 
   constructor(
-    router: RpcRouter<TState, TTransports>,
+    router: RpcRouter<TState, TTransports, TSchemas>,
     entry: HandlerEntry<TState>
   ) {
     this.router = router;
@@ -242,35 +337,66 @@ export class RouteBuilder<
 
   error(
     handler: RouteErrorHandler<TState, TParams>
-  ): RpcRouter<TState, TTransports> {
+  ): RpcRouter<TState, TTransports, TSchemas> {
     this.entry.errorHandler = handler as RouteErrorHandler<TState, any>;
     return this.router;
   }
 }
 
-export class RpcRouterScope<TState> {
-  private readonly router: RpcRouter<TState, any>;
+export class RpcRouterScope<
+  TState,
+  TSchemas extends SchemaMap | undefined,
+  TTransports extends TransportMap<TState>
+> {
+  private readonly router: RpcRouter<TState, TTransports, TSchemas>;
   private readonly predicate: Predicate<TState>;
 
-  constructor(router: RpcRouter<TState, any>, predicate: Predicate<TState>) {
+  constructor(
+    router: RpcRouter<TState, TTransports, TSchemas>,
+    predicate: Predicate<TState>
+  ) {
     this.router = router;
     this.predicate = predicate;
   }
 
+  on<TName extends keyof NonNullable<TSchemas> & string>(
+    name: TName,
+    handler: Handler<TState, z.infer<NonNullable<TSchemas>[TName]>>
+  ): RouteBuilder<
+    TState,
+    z.infer<NonNullable<TSchemas>[TName]>,
+    TTransports,
+    TSchemas
+  >;
   on<TSchema extends ZodType>(
     name: string,
     schema: TSchema,
     handler: Handler<TState, z.infer<TSchema>>
-  ): RouteBuilder<TState, z.infer<TSchema>, any> {
+  ): RouteBuilder<TState, z.infer<TSchema>, TTransports, TSchemas>;
+  on(
+    name: string,
+    schemaOrHandler: ZodType | Handler<TState, any>,
+    handler?: Handler<TState, any>
+  ): RouteBuilder<TState, any, TTransports, TSchemas> {
+    if (typeof handler === 'function') {
+      return this.router._registerProtected(
+        name,
+        schemaOrHandler as ZodType,
+        handler,
+        this.predicate
+      );
+    }
+
     return this.router._registerProtected(
       name,
-      schema,
-      handler,
+      schemaOrHandler as Handler<TState, any>,
       this.predicate
     );
   }
 
-  protected(predicate: Predicate<TState>): RpcRouterScope<TState> {
+  protected(
+    predicate: Predicate<TState>
+  ): RpcRouterScope<TState, TSchemas, TTransports> {
     const combined: Predicate<TState> = async (state) =>
       (await this.predicate(state)) && (await predicate(state));
     return new RpcRouterScope(this.router, combined);
@@ -281,17 +407,28 @@ export class RpcRouterScope<TState> {
   }
 }
 
-export function createRouter<TTransports extends TransportMap<any>>(
-  opts: RpcRouterOptions<InferState<TTransports>, TTransports>
-): RpcRouter<InferState<TTransports>, TTransports>;
-export function createRouter<TState = unknown>(
-  opts?: RpcRouterOptions<TState, TransportMap<TState>>
-): RpcRouter<TState, TransportMap<TState>>;
-export function createRouter<TState, TTransports extends TransportMap<TState>>(
-  opts: RpcRouterOptions<TState, TTransports> = {} as RpcRouterOptions<
+export function createRouter<
+  TTransports extends TransportMap<any>,
+  TSchemas extends SchemaMap | undefined = undefined
+>(
+  opts: RpcRouterOptions<InferState<TTransports>, TTransports, TSchemas>
+): RpcRouter<InferState<TTransports>, TTransports, TSchemas>;
+export function createRouter<
+  TState = unknown,
+  TSchemas extends SchemaMap | undefined = undefined
+>(
+  opts?: RpcRouterOptions<TState, TransportMap<TState>, TSchemas>
+): RpcRouter<TState, TransportMap<TState>, TSchemas>;
+export function createRouter<
+  TState,
+  TTransports extends TransportMap<TState>,
+  TSchemas extends SchemaMap | undefined = undefined
+>(
+  opts: RpcRouterOptions<TState, TTransports, TSchemas> = {} as RpcRouterOptions<
     TState,
-    TTransports
+    TTransports,
+    TSchemas
   >
-): RpcRouter<TState, TTransports> {
-  return new RpcRouter<TState, TTransports>(opts);
+): RpcRouter<TState, TTransports, TSchemas> {
+  return new RpcRouter<TState, TTransports, TSchemas>(opts);
 }

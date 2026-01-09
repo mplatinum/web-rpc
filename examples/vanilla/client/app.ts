@@ -1,16 +1,12 @@
 import { RpcWebsocketClient, MsgpackRpc } from '@mplatinum/web-rpc/client';
 import { RpcHttpClient } from '@mplatinum/web-rpc/client/http';
-import type { RpcPayload } from '@mplatinum/web-rpc';
 import {
   RequestSchemas,
-  type RpcParams,
   ResponseSchemas,
   NotificationSchemas,
-  type RpcNotification,
+  RpcMethod,
 } from '../server/types';
-type RpcMethod = keyof RpcParams;
 type LogEntryType = 'request' | 'response' | 'notify' | 'error';
-type Method = keyof RequestSchemas;
 
 const getElement = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -98,7 +94,7 @@ function validateParams(method: string, params: unknown): unknown {
 
 async function doHttpCall(isNotify: boolean): Promise<void> {
   const endpoint = httpEndpoint.value.trim();
-  const method = httpMethod.value.trim() as Method;
+  const method = httpMethod.value.trim() as RpcMethod;
   if (!endpoint || !method) {
     log('error', 'HTTP endpoint and method are required');
     return;
@@ -208,7 +204,7 @@ async function doWsCall(isNotify: boolean): Promise<void> {
     return;
   }
 
-  const method = wsMethod.value.trim() as Method;
+  const method = wsMethod.value.trim() as RpcMethod;
   if (!method) {
     log('error', 'Method is required for WebSocket call');
     return;

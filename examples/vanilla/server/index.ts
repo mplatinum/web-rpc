@@ -9,13 +9,7 @@ import {
   WsTransport,
   ExpressTransport,
 } from '@mplatinum/web-rpc';
-import {
-  NoParams,
-  PingMessage,
-  SumMessage,
-  EchoMessage,
-  SetUserMessage,
-} from './types.js';
+import { RequestSchemas } from './types.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -34,6 +28,7 @@ const msgpackCodec = new MsgpackRpc();
 
 const router = createRouter({
   codec: msgpackCodec,
+  schemas: RequestSchemas,
   transport: {
     ws: new WsTransport<RpcState>({ sendParseErrors: true }),
     http: new ExpressTransport<RpcState>({
@@ -45,28 +40,28 @@ const router = createRouter({
   },
 });
 
-router.on('ping', PingMessage, (): { message: string; at: string } => ({
+router.on('ping', () => ({
   message: 'pong',
   at: new Date().toISOString(),
 }));
 
-router.on('sum', SumMessage, (_state, params) => ({
+router.on('sum', (_state, params) => ({
   total: params.a + params.b,
 }));
 
-router.on('echo', EchoMessage, (state, params) => ({
+router.on('echo', (state, params) => ({
   received: params,
   via: state.source,
 }));
 
-router.on('set-user', SetUserMessage, (state, params) => {
+router.on('set-user', (state, params) => {
   state.user = params.name;
   return { user: params.name };
 });
 
 router
   .protected((state) => !!state.user)
-  .on('whoami', NoParams, (state) => ({
+  .on('whoami', (state) => ({
     user: state.user,
   }));
 

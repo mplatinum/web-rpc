@@ -3,7 +3,7 @@ import test from 'node:test';
 import { z } from 'zod';
 import { JsonRpc } from '../codec.js';
 import { RpcError, RpcErrors } from '../errors.js';
-import { RpcRouter } from '../router.js';
+import { RpcRouter, createRouter } from '../router.js';
 import { WsHandler, WsTransport } from '../ws.js';
 
 const tick = async (ms = 0) =>
@@ -110,6 +110,34 @@ test('validates params with provided schema', async () => {
   );
 });
 
+test('infers schemas from router options when registering routes', async () => {
+  const schemas = {
+    sum: z.object({ a: z.number(), b: z.number() }),
+  } as const;
+  const router = new RpcRouter({
+    codec: new JsonRpc(),
+    schemas,
+  });
+
+  router.on('sum', (_state, params) => params.a + params.b);
+
+  const ok = await router.call('sum', {}, { a: 2, b: 3 });
+  assert.equal(ok, 5);
+
+  await assert.rejects(
+    () => router.call('sum', {}, { a: 2, b: 'x' }),
+    (err: unknown) =>
+      err instanceof RpcError && err.error === RpcErrors.INVALID_PARAMS
+  );
+
+  assert.throws(
+    () =>
+      // @ts-expect-error testing runtime guard for missing schema
+      router.on('missing', () => 'no schema'),
+    /No schema found/
+  );
+});
+
 test('enforces protected predicate', async () => {
   const router = new RpcRouter<{ user?: string }>({ codec: new JsonRpc() });
   router
@@ -124,6 +152,29 @@ test('enforces protected predicate', async () => {
 
   const result = await router.call('secure', { user: 'alice' }, undefined);
   assert.equal(result, 'ok');
+});
+
+test('infers schemas inside protected scopes', async () => {
+  const schemas = {
+    whoami: z.void(),
+  } as const;
+  const router = createRouter<{ user?: string }, typeof schemas>({
+    codec: new JsonRpc(),
+    schemas,
+  });
+
+  router
+    .protected((state) => Boolean(state.user))
+    .on('whoami', (state) => state.user);
+
+  await assert.rejects(
+    () => router.call('whoami', {}, undefined),
+    (err: unknown) =>
+      err instanceof RpcError && err.error === RpcErrors.UNAUTHORIZED
+  );
+
+  const ok = await router.call('whoami', { user: 'bob' }, undefined);
+  assert.equal(ok, 'bob');
 });
 
 test('bubbles RpcError returned by handler', async () => {
