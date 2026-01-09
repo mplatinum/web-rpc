@@ -21,6 +21,11 @@
       "require": "./dist/client/http.js",
       "import": "./dist/esm/client/http.js"
     },
+    "./client/ws": {
+      "types": "./dist/client/ws.d.ts",
+      "require": "./dist/client/ws.js",
+      "import": "./dist/esm/client/ws.js"
+    },
     "./codecs": {
       "types": "./dist/codecs/index.d.ts",
       "require": "./dist/codecs/index.js",
@@ -30,6 +35,11 @@
       "types": "./dist/codecs/msgpack.d.ts",
       "require": "./dist/codecs/msgpack.js",
       "import": "./dist/codecs/msgpack.mjs"
+    },
+    "./codecs/json": {
+      "types": "./dist/codecs/json.d.ts",
+      "require": "./dist/codecs/json.js",
+      "import": "./dist/codecs/json.mjs"
     },
     "./package.json": "./package.json"
   },
