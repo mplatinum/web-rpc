@@ -26,15 +26,21 @@ const CLIENT_DIR = path.join(__dirname, '..', '..', 'client');
 console.log(CLIENT_DIR);
 const msgpackCodec = new MsgpackRpc();
 
+const getUserFromHeader = (req: IncomingMessage): string | null => {
+  const header = req.headers['x-user'];
+  if (Array.isArray(header)) return header[0] ?? null;
+  return (header as string | undefined) ?? null;
+};
+
 const router = createRouter({
   codec: msgpackCodec,
   schemas: RequestSchemas,
   transport: {
     ws: new WsTransport<RpcState>({ sendParseErrors: true }),
     http: new ExpressTransport<RpcState>({
-      createState: () => ({
+      createState: (req) => ({
         source: 'http',
-        user: null,
+        user: getUserFromHeader(req),
       }),
     }),
   },

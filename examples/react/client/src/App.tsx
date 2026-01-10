@@ -15,6 +15,7 @@ type HistoryEntry = {
   payload: unknown;
   direction: 'server' | 'client';
   at: number;
+  id: number;
 };
 
 const methodPresets: { method: RpcMethod; label: string; example: string }[] = [
@@ -50,6 +51,7 @@ const parseParams = (method: RpcMethod, raw: string): unknown => {
 function App() {
   const codec = useMemo(() => new MsgpackRpc(), []);
   const [httpEndpoint, setHttpEndpoint] = useState(defaultRpcEndpoint);
+  const [httpUser, setHttpUser] = useState('');
   const [wsUrl, setWsUrl] = useState(defaultWsUrl);
   const [method, setMethod] = useState<RpcMethod>('sum');
   const [paramsInput, setParamsInput] = useState('{"a":2,"b":3}');
@@ -59,8 +61,11 @@ function App() {
   );
   const [loading, setLoading] = useState<boolean>(false);
 
-  const appendHistory = (entry: Omit<HistoryEntry, 'at'>) => {
-    setHistory((prev) => [{ ...entry, at: Date.now() }, ...prev.slice(0, 7)]);
+  const appendHistory = (entry: Omit<HistoryEntry, 'at' | 'id'>) => {
+    setHistory((prev) => [
+      { ...entry, at: Date.now(), id: Math.random() },
+      ...prev.slice(0, 7),
+    ]);
   };
 
   const http = useRpcHttp({
@@ -91,6 +96,9 @@ function App() {
   const runHttp = async (asNotify: boolean) => {
     try {
       const params = parseParams(method, paramsInput);
+      const headers = httpUser.trim()
+        ? { 'x-user': httpUser.trim() }
+        : undefined;
       if (asNotify) {
         await http.notify(method, params);
         appendHistory({
@@ -102,7 +110,11 @@ function App() {
         return;
       }
       setLoading(true);
-      const result = await http.call(method, params);
+      const result = await http.call(
+        method,
+        params,
+        headers ? { headers } : undefined
+      );
       setLastHttpResult(result);
       appendHistory({
         type: 'http',
@@ -185,6 +197,19 @@ function App() {
             onChange={(e) => setHttpEndpoint(e.target.value)}
             spellCheck={false}
           />
+        </div>
+        <div className="field">
+          <label>X-User header (optional)</label>
+          <input
+            value={httpUser}
+            onChange={(e) => setHttpUser(e.target.value)}
+            placeholder="alice"
+            spellCheck={false}
+          />
+          <small className="muted">
+            Passed as <code>x-user</code> for HTTP calls (used by server
+            whoami).
+          </small>
         </div>
         <div className="field">
           <label>WebSocket URL</label>
@@ -298,7 +323,7 @@ function App() {
         ) : (
           <ul className="history">
             {history.map((item) => (
-              <li key={item.at + `${Math.random()}`} className={item.type}>
+              <li key={item.id} className={item.type}>
                 <div className="muted">
                   {new Date(item.at).toLocaleTimeString()}
                 </div>

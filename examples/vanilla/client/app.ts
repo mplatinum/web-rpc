@@ -19,6 +19,7 @@ const getElement = <T extends HTMLElement>(id: string): T => {
 const httpEndpoint = getElement<HTMLInputElement>('http-endpoint');
 const httpMethod = getElement<HTMLInputElement>('http-method');
 const httpParams = getElement<HTMLInputElement>('http-params');
+const httpUser = getElement<HTMLInputElement>('http-user');
 const httpCallBtn = getElement<HTMLButtonElement>('http-call');
 const httpNotifyBtn = getElement<HTMLButtonElement>('http-notify');
 
@@ -95,6 +96,7 @@ function validateParams(method: string, params: unknown): unknown {
 async function doHttpCall(isNotify: boolean): Promise<void> {
   const endpoint = httpEndpoint.value.trim();
   const method = httpMethod.value.trim() as RpcMethod;
+  const userHeader = httpUser.value.trim();
   if (!endpoint || !method) {
     log('error', 'HTTP endpoint and method are required');
     return;
@@ -119,6 +121,7 @@ async function doHttpCall(isNotify: boolean): Promise<void> {
   log('request', `HTTP ${isNotify ? 'notify' : 'call'} ${method}`, {
     method,
     params,
+    headers: userHeader ? { 'x-user': userHeader } : undefined,
   });
 
   try {
@@ -128,7 +131,10 @@ async function doHttpCall(isNotify: boolean): Promise<void> {
       return;
     }
 
-    const result = await client.call(method, params);
+    const callOptions = userHeader
+      ? { headers: { 'x-user': userHeader } }
+      : undefined;
+    const result = await client.call(method, params, callOptions);
     log('response', `HTTP result for ${method}`, result);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
