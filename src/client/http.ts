@@ -18,6 +18,7 @@ export type HttpClientOptions<
 export type HttpCallOptions<TSchema extends ZodType = ZodType> = {
   timeoutMs?: number;
   signal?: AbortSignal;
+  headers?: HeadersInit;
   schema?: TSchema;
 };
 type HttpCallOptionsWithSchema<TSchema extends ZodType> = HttpCallOptions<TSchema> & {
@@ -79,16 +80,12 @@ export class RpcHttpClient<
     const options = opts as HttpCallOptions;
     const schema =
       options.schema ?? this.getSchemaForMethod(method);
+    const headers = await this.buildHeaders(
+      this.codec.contentType,
+      options.headers
+    );
     const id = Date.now();
     const payload: RpcRequestPayload = { id, method, params };
-    const headers: Record<string, string> = {
-      'content-type': this.codec.contentType,
-    };
-
-    if (this.getAuthToken) {
-      const token = await this.getAuthToken();
-      headers.Authorization = `Bearer ${token}`;
-    }
 
     const controller = new AbortController();
     const timeout = setTimeout(
@@ -145,15 +142,8 @@ export class RpcHttpClient<
     opts?: HttpNotifyOptions
   ): Promise<void> {
     const codec = opts?.codec ?? this.codec;
+    const headers = await this.buildHeaders(codec.contentType);
     const payload: RpcRequestPayload = { method, params };
-    const headers: Record<string, string> = {
-      'content-type': codec.contentType,
-    };
-
-    if (this.getAuthToken) {
-      const token = await this.getAuthToken();
-      headers.Authorization = `Bearer ${token}`;
-    }
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.defaultTimeoutMs);
@@ -168,6 +158,43 @@ export class RpcHttpClient<
     } finally {
       clearTimeout(timeout);
     }
+  }
+
+  private normalizeHeaders(headers?: HeadersInit): Record<string, string> {
+    if (!headers) return {};
+
+    if (typeof Headers !== 'undefined' && headers instanceof Headers) {
+      const normalized: Record<string, string> = {};
+      headers.forEach((value, key) => {
+        normalized[key] = value;
+      });
+      return normalized;
+    }
+
+    if (Array.isArray(headers)) {
+      const normalized: Record<string, string> = {};
+      for (const [key, value] of headers) {
+        normalized[key] = value;
+      }
+      return normalized;
+    }
+
+    return { ...(headers as Record<string, string>) };
+  }
+
+  private async buildHeaders(
+    contentType: string,
+    extra?: HeadersInit
+  ): Promise<Record<string, string>> {
+    const headers = this.normalizeHeaders(extra);
+    headers['content-type'] = contentType;
+
+    if (this.getAuthToken) {
+      const token = await this.getAuthToken();
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    return headers;
   }
 
   private validateWithSchema<TSchema extends ZodType | undefined>(

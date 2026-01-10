@@ -126,6 +126,42 @@ test('sends authorization header when getAuthToken is provided', async () => {
   assert.equal(headers.Authorization, 'Bearer token123');
 });
 
+test('call merges custom headers with defaults', async () => {
+  const codec = new JsonRpc();
+  let capturedHeaders: HeadersInit | undefined;
+
+  const fetchImpl = async (_url: string, options: RequestInit) => {
+    capturedHeaders = options.headers;
+    const payload = JSON.parse(String(options.body));
+    return textResponse(await codec.encodeResponse(payload.id, { ok: true }));
+  };
+
+  const client = new RpcHttpClient({
+    endpoint: 'https://headers',
+    fetchImpl: fetchImpl as any,
+    codec,
+    getAuthToken: () => 'abc123',
+  });
+
+  const customHeaders =
+    typeof Headers !== 'undefined'
+      ? new Headers({
+          'x-trace-id': 'trace-1',
+          'content-type': 'text/plain',
+        })
+      : ({
+          'x-trace-id': 'trace-1',
+          'content-type': 'text/plain',
+        } as HeadersInit);
+
+  await client.call('hello', {}, { headers: customHeaders });
+
+  const headers = capturedHeaders as Record<string, string>;
+  assert.equal(headers['x-trace-id'], 'trace-1');
+  assert.equal(headers['content-type'], codec.contentType);
+  assert.equal(headers.Authorization, 'Bearer abc123');
+});
+
 test('notify posts payload without waiting for response', async () => {
   const codec = new JsonRpc();
   let notified = false;

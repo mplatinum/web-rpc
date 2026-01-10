@@ -18,8 +18,8 @@ type HistoryEntry = {
 };
 
 const methodPresets: { method: RpcMethod; label: string; example: string }[] = [
-  { method: 'ping', label: 'ping', example: '{}' },
   { method: 'sum', label: 'sum', example: '{"a":2,"b":3}' },
+  { method: 'ping', label: 'ping', example: '{}' },
   { method: 'echo', label: 'echo', example: '{"message":"hello"}' },
   { method: 'set-user', label: 'set-user', example: '{"name":"alice"}' },
   { method: 'whoami', label: 'whoami', example: '{}' },
@@ -51,8 +51,8 @@ function App() {
   const codec = useMemo(() => new MsgpackRpc(), []);
   const [httpEndpoint, setHttpEndpoint] = useState(defaultRpcEndpoint);
   const [wsUrl, setWsUrl] = useState(defaultWsUrl);
-  const [method, setMethod] = useState<RpcMethod>('ping');
-  const [paramsInput, setParamsInput] = useState('{}');
+  const [method, setMethod] = useState<RpcMethod>('sum');
+  const [paramsInput, setParamsInput] = useState('{"a":2,"b":3}');
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [lastHttpResult, setLastHttpResult] = useState<RpcResponse | null>(
     null

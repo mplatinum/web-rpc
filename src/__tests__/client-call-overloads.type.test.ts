@@ -35,11 +35,24 @@ function assertHttpCallInference(client: RpcHttpClient) {
   >;
   void (null as unknown as WithSchemaAndOptions);
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const withHeaders = client.call(
+    'withSchema',
+    {},
+    { schema: resultSchema, headers: { 'x-extra': '1' } }
+  );
+  type WithHeaders = Assert<
+    Equal<Awaited<typeof withHeaders>, { ok: boolean }>
+  >;
+  void (null as unknown as WithHeaders);
+
   // Ensure untyped calls remain valid when no schema is provided
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   client.call('withoutSchema', {});
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   client.call('withoutSchema', {}, { timeoutMs: 5 });
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  client.call('withoutSchema', {}, { headers: { 'x-req-id': 'a' } });
 }
 
 function assertWsCallInference(client: RpcWebsocketClient) {
